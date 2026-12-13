@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MuluWin • WinGo 1Min AI Quant Studio</title>
+  <style>
+    :root {
+      --bg-0: #031911;
+      --bg-1: #062b1e;
+      --card: rgba(10, 56, 40, 0.9);
+      --card-2: rgba(14, 74, 52, 0.94);
+      --border: rgba(245, 200, 55, 0.24);
+      --border-soft: rgba(255, 255, 255, 0.08);
+      --gold: #f5c837;
+      --gold-2: #ffe074;
+      --text: #f4f8f6;
+      --muted: #9ec2b3;
+      --green: #19a967;
+      --red: #e64a4a;
+      --violet: #9b4dca;
+      --big: #f59e0b;
+      --small: #60a5fa;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(950px 500px at 12% -10%, rgba(25, 169, 103, 0.22), transparent 60%),
+        radial-gradient(750px 450px at 90% 0%, rgba(245, 200, 55, 0.14), transparent 55%),
+        linear-gradient(180deg, var(--bg-1) 0%, var(--bg-0) 100%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 18px;
+    }
+    .container { max-width: 1280px; margin: 0 auto; }
+
+    /* Header */
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 14px; padding: 15px 20px; border-radius: 16px;
+      background: var(--card); backdrop-filter: blur(10px);
+      border: 1px solid var(--border); box-shadow: 0 10px 30px rgba(0,0,0,0.28);
+      margin-bottom: 14px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 42px; height: 42px; border-radius: 12px;
+      background: linear-gradient(135deg, #fce34d, #d49a00);
+      color: #1f1600; display: grid; place-items: center; font-weight: 900; font-size: 1.1rem;
+      box-shadow: 0 4px 14px rgba(245, 200, 55, 0.35);
+    }
+    .brand h1 { font-size: 1.2rem; color: var(--gold-2); }
+    .brand span { font-size: 0.78rem; color: var(--muted); display: block; margin-top: 2px; }
+
+    .nav-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 12px; border-radius: 999px; font-size: 0.77rem; font-weight: 700;
+      background: rgba(245, 200, 55, 0.12); color: var(--gold-2); border: 1px solid var(--border);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot.off { background: var(--red); box-shadow: 0 0 8px var(--red); }
+    .timer-pill { font-variant-numeric: tabular-nums; background: rgba(4,30,21,0.92); color: #fff; border: 1px solid var(--gold); font-size: 0.88rem; }
+
+    /* Primary Mode Switcher */
+    .mode-bar {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+      margin-bottom: 16px;
+    }
+    .mode-tabs {
+      display: inline-flex; background: rgba(4, 28, 20, 0.9); padding: 5px;
+      border-radius: 14px; border: 1px solid var(--border); gap: 6px;
+    }
+    .mode-tab {
+      cursor: pointer; border: none; border-radius: 10px; padding: 10px 20px;
+      font-weight: 800; font-size: 0.88rem; color: var(--muted); background: transparent;
+      transition: all 0.15s ease;
+    }
+    .mode-tab.active {
+      background: linear-gradient(135deg, #fce34d, #d49a00);
+      color: #1f1600; box-shadow: 0 4px 14px rgba(245, 200, 55, 0.28);
+    }
+
+    /* Buttons */
+    .btn {
+      cursor: pointer; border: none; border-radius: 10px; padding: 8px 14px;
+      font-weight: 700; font-size: 0.82rem; transition: all 0.15s ease;
+      display: inline-flex; align-items: center; gap: 6px; text-decoration: none;
+    }
+    .btn:hover { transform: translateY(-1px); filter: brightness(1.06); }
+    .btn-gold { background: linear-gradient(135deg, #fce34d, #d49a00); color: #1f1600; }
+    .btn-emerald { background: #147a55; color: #fff; border: 1px solid rgba(255,255,255,0.16); }
+    .btn-danger { background: rgba(230, 74, 74, 0.18); color: #ff9a9a; border: 1px solid rgba(230,74,74,0.38); }
+    .btn-sm { padding: 6px 11px; font-size: 0.76rem; border-radius: 8px; }
+
+    /* Grid & Cards */
+    .grid { display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 16px; }
+    @media (max-width: 1024px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card); backdrop-filter: blur(8px);
+      border: 1px solid var(--border); border-radius: 16px;
+      padding: 18px; margin-bottom: 16px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+    }
+    .card-title {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+      font-size: 0.98rem; font-weight: 800; color: var(--gold-2); margin-bottom: 14px;
+    }
+
+    /* Big/Small Hero */
+    .bs-hero {
+      background: var(--card-2); border-radius: 14px; padding: 20px;
+      border: 1px solid var(--border-soft); margin-bottom: 14px;
+    }
+    .bs-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; }
+    .bs-pick { font-size: 2.5rem; font-weight: 900; letter-spacing: 1px; text-transform: uppercase; line-height: 1; }
+    .bs-meta { text-align: right; }
+    .bs-meta .conf { font-size: 1.35rem; font-weight: 900; color: var(--gold-2); }
+    .bs-meta .sub { font-size: 0.78rem; color: var(--muted); }
+
+    .split-bar {
+      display: flex; height: 18px; border-radius: 999px; overflow: hidden;
+      margin: 16px 0 8px; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.1);
+    }
+    .split-small { background: linear-gradient(90deg, #3b82f6, #60a5fa); transition: width 0.4s ease; }
+    .split-big { background: linear-gradient(90deg, #f59e0b, #fbbf24); transition: width 0.4s ease; }
+    .split-labels { display: flex; justify-content: space-between; font-size: 0.8rem; font-weight: 700; }
+
+    /* Bead Road */
+    .bead-road { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .bead {
+      width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center;
+      font-size: 0.76rem; font-weight: 900;
+    }
+    .bead-big { background: rgba(245, 158, 11, 0.25); color: #fbbf24; border: 1px solid rgba(245,158,11,0.45); }
+    .bead-small { background: rgba(96, 165, 250, 0.25); color: #93c5fd; border: 1px solid rgba(96,165,250,0.45); }
+
+    /* Color & Number Hero */
+    .cn-hero { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+    @media (max-width: 640px) { .cn-hero { grid-template-columns: 1fr; } }
+    .pred-box {
+      background: var(--card-2); border-radius: 14px; padding: 16px;
+      border: 1px solid var(--border-soft); text-align: center;
+    }
+    .pred-box .lbl { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; font-weight: 700; }
+    .pred-box .val { font-size: 1.7rem; font-weight: 900; margin: 8px 0 4px; text-transform: uppercase; }
+    .pred-box .sub { font-size: 0.78rem; color: var(--muted); }
+
+    .ball {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 30px; height: 30px; border-radius: 50%; font-weight: 800; font-size: 0.86rem; color: #fff;
+      box-shadow: inset 0 -3px 5px rgba(0,0,0,0.35), 0 2px 6px rgba(0,0,0,0.3);
+    }
+    .ball-lg { width: 38px; height: 38px; font-size: 1.05rem; }
+    .ball-green { background: linear-gradient(145deg, #22c57e, #12804e); }
+    .ball-red { background: linear-gradient(145deg, #f25c5c, #b82c2c); }
+    .ball-0 { background: linear-gradient(135deg, var(--red) 50%, var(--violet) 50%); }
+    .ball-5 { background: linear-gradient(135deg, var(--green) 50%, var(--violet) 50%); }
+
+    /* Probability & Heatmaps */
+    .prob-bars { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 8px; }
+    @media (max-width: 540px) { .prob-bars { grid-template-columns: repeat(2, 1fr); } }
+    .prob-item {
+      background: rgba(0,0,0,0.24); border: 1px solid var(--border-soft);
+      border-radius: 10px; padding: 9px 8px; text-align: center;
+    }
+    .prob-bar-wrap { height: 6px; background: rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden; margin: 7px 0 4px; }
+    .prob-bar-fill { height: 100%; background: linear-gradient(90deg, var(--gold), #ffe074); }
+
+    .models-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 12px; }
+    @media (max-width: 640px) { .models-grid { grid-template-columns: 1fr; } }
+    .model-chip {
+      background: rgba(0,0,0,0.25); border: 1px solid var(--border-soft);
+      border-radius: 10px; padding: 11px 12px; font-size: 0.8rem; line-height: 1.45;
+    }
+    .model-chip strong { color: var(--gold-2); display: block; margin-bottom: 3px; font-size: 0.84rem; }
+
+    .stat-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+    @media (max-width: 640px) { .stat-strip { grid-template-columns: repeat(2, 1fr); } }
+    .stat-mini {
+      background: rgba(0,0,0,0.24); border: 1px solid var(--border-soft);
+      border-radius: 10px; padding: 10px 8px; text-align: center;
+    }
+    .stat-mini .v { font-size: 1.15rem; font-weight: 800; color: var(--gold-2); }
+    .stat-mini .k { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+
+    .chart-box {
+      background: rgba(0,0,0,0.24); border: 1px solid var(--border-soft);
+      border-radius: 12px; padding: 12px; margin-bottom: 12px;
+    }
+    .bar-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 0.78rem; }
+    .bar-track { flex: 1; height: 8px; background: rgba(255,255,255,0.08); border-radius: 99px; overflow: hidden; }
+    .bar-fill { height: 100%; background: linear-gradient(90deg, #19a967, #f5c837); }
+    .hour-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; margin-top: 8px; }
+    @media (max-width: 720px) { .hour-grid { grid-template-columns: repeat(6, 1fr); } }
+    .hour-col {
+      background: rgba(0,0,0,0.22); border: 1px solid var(--border-soft);
+      border-radius: 8px; padding: 6px 4px; text-align: center; font-size: 0.68rem;
+    }
+    .hour-col.now { border-color: var(--gold); background: rgba(245,200,55,0.1); }
+    .hour-vbar {
+      height: 54px; width: 12px; margin: 4px auto; border-radius: 4px;
+      overflow: hidden; background: rgba(255,255,255,0.06); display: flex; flex-direction: column;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.81rem; }
+    th, td { padding: 8px 7px; border-bottom: 1px solid rgba(255,255,255,0.07); text-align: left; }
+    th { color: var(--gold-2); font-weight: 700; position: sticky; top: 0; background: #093525; z-index: 1; }
+    .scroll-table { max-height: 270px; overflow-y: auto; border-radius: 8px; }
+
+    .tag { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.7rem; font-weight: 800; text-transform: uppercase; }
+    .tag-big { background: rgba(245, 158, 11, 0.22); color: #fbbf24; }
+    .tag-small { background: rgba(96, 165, 250, 0.22); color: #93c5fd; }
+    .tag-hit { background: rgba(25, 169, 103, 0.26); color: #6ee7b7; }
+    .tag-miss { background: rgba(230, 74, 74, 0.24); color: #fca5a5; }
+
+    input, select, textarea {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.18); background: rgba(3, 26, 18, 0.85); color: #fff;
+      font-size: 0.82rem; outline: none;
+    }
+    label { display: block; font-size: 0.74rem; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    .status-toast {
+      margin-top: 8px; padding: 8px 10px; border-radius: 8px;
+      background: rgba(245,200,55,0.1); border: 1px solid var(--border);
+      font-size: 0.78rem; color: var(--gold-2); display: none;
+    }
+    #chartTooltip {
+      position: fixed; pointer-events: none; z-index: 9999; display: none;
+      background: rgba(4, 26, 18, 0.96); border: 1px solid var(--gold);
+      border-radius: 10px; padding: 8px 11px; font-size: 0.76rem; line-height: 1.45;
+      color: var(--text); box-shadow: 0 8px 24px rgba(0,0,0,0.45); white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="brand">
+      <div class="brand-icon">AI</div>
+      <div>
+        <h1>WinGo 1Min • AI Quant Studio</h1>
+        <span>Kuro VPS (178.83.59.112) = 24/7 Scraper &nbsp;|&nbsp; Your PC = Local ML Trainer &amp; Predictor</span>
+      </div>
+    </div>
+    <div class="nav-actions">
+      <span class="pill" id="vpsStatusPill"><span class="dot"></span> Kuro VPS: --</span>
+      <span class="pill" id="wsStatusPill"><span class="dot off" id="wsDot"></span> WS: Connecting</span>
+      <span class="pill timer-pill" id="liveTimer">00:--</span>
+      <span class="pill" id="roundsCountPill">0 Rounds</span>
+      <button class="btn btn-gold btn-sm" onclick="syncAndTrain()">Sync &amp; Train</button>
+      <a href="/api/predictions/export" id="exportCsvLink" class="btn btn-emerald btn-sm">Export CSV</a>
+      <a href="http://178.83.59.112:8765/" target="_blank" class="btn btn-emerald btn-sm">VPS History</a>
+    </div>
+  </header>
+
+  <!-- 2 PRIMARY MODE TABS -->
+  <div class="mode-bar">
+    <div class="mode-tabs">
+      <button class="mode-tab active" id="btnModeBS" onclick="switchMode('bs')">Big / Small Only</button>
+      <button class="mode-tab" id="btnModeCN" onclick="switchMode('cn')">Color &amp; Number</button>
+      <button class="mode-tab" id="btnModeBR" onclick="switchMode('br')">Bet Planner (&#8377;)</button>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <span class="pill">Next Issue: <strong id="nextIssueLabel">--</strong></span>
+      <button class="btn btn-emerald btn-sm" onclick="trainModel()">Train Models</button>
+      <button class="btn btn-gold btn-sm" onclick="runPrediction()">Predict Next</button>
+    </div>
+  </div>
+
+  <!-- TAB 1: BIG / SMALL ONLY -->
+  <div id="modeBS">
+    <div class="grid">
+      <div>
+        <div class="card">
+          <div class="card-title">
+            <span>Big / Small Binary AI Signal <span class="pill" id="bsIssueTimePill" style="margin-left:6px;">--</span></span>
+            <span class="pill" id="bsValBadge">Val Acc: --%</span>
+          </div>
+
+          <div class="bs-hero">
+            <div class="bs-top">
+              <div>
+                <div style="font-size:0.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.8px;font-weight:700;">Recommended Call</div>
+                <div class="bs-pick" id="bsPickVal" style="color:var(--big);">--</div>
+              </div>
+              <div class="bs-meta">
+                <div class="conf" id="bsConfVal">--%</div>
+                <div class="sub" id="bsSignalTier">Confidence Tier: --</div>
+              </div>
+            </div>
+            <div class="split-bar">
+              <div class="split-small" id="bsSmallBar" style="width:50%"></div>
+              <div class="split-big" id="bsBigBar" style="width:50%"></div>
+            </div>
+            <div class="split-labels">
+              <span style="color:var(--small);" id="bsSmallLbl">SMALL: 50%</span>
+              <span style="color:var(--big);" id="bsBigLbl">BIG: 50%</span>
+            </div>
+          </div>
+
+          <div class="models-grid" id="bsModelVotes"></div>
+          <div id="bsBetBanner" style="margin-top:12px;padding:10px 14px;border-radius:10px;background:rgba(245,200,55,0.12);border:1px solid var(--border);font-size:0.83rem;display:none;"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>Recent Big / Small Bead Road (Last 30 Rounds)</span>
+            <span style="font-size:0.76rem;color:var(--muted);" id="bsStreakBadge">Streak: --</span>
+          </div>
+          <div class="bead-road" id="bsBeadRoad"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>Big / Small Accuracy by Hour (IST 00h–23h)</span>
+            <span style="font-size:0.74rem;color:var(--muted);">Green ≥55% | Gold 50–54% | Red &lt;50%</span>
+          </div>
+          <div class="hour-grid" id="bsHourlyChart"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>Big / Small Prediction &amp; Accuracy Log</span>
+            <span style="font-size:0.76rem;color:var(--muted);" id="bsLogSummary">0 graded</span>
+          </div>
+          <div class="scroll-table">
+            <table>
+              <thead>
+                <tr><th>Issue</th><th>AI Call</th><th>Confidence</th><th>Actual</th><th>Result</th><th>Time</th></tr>
+              </thead>
+              <tbody id="bsHistoryBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN (BIG/SMALL CHARTS & STATS) -->
+      <div>
+        <div class="card">
+          <div class="card-title"><span>Big / Small Accuracy &amp; Analytics</span></div>
+          <div class="stat-strip" style="grid-template-columns: repeat(2, 1fr);">
+            <div class="stat-mini"><div class="v" id="bsLiveAcc">--%</div><div class="k">Live Size Accuracy</div></div>
+            <div class="stat-mini"><div class="v" id="bsWinStreak">0</div><div class="k">Current Hit Streak</div></div>
+            <div class="stat-mini"><div class="v" id="bsFlipRate">--%</div><div class="k">Size Flip Rate</div></div>
+            <div class="stat-mini"><div class="v" id="bsRatio100">--%</div><div class="k">Big Ratio (Last 100)</div></div>
+          </div>
+
+          <div class="chart-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.74rem;color:var(--muted);margin-bottom:6px;">
+              <span>Cumulative Big/Small Accuracy Trend</span>
+              <span class="pill" style="padding:2px 8px;font-size:0.7rem;" id="bsTrendNow">Now: --%</span>
+            </div>
+            <svg id="bsAccSvg" viewBox="0 0 340 110" style="width:100%;height:110px;display:block;"></svg>
+          </div>
+
+          <div class="chart-box">
+            <div style="font-size:0.74rem;color:var(--muted);margin-bottom:8px;font-weight:700;">Streak Reversal Probability (History)</div>
+            <div id="streakBarsContainer"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>Auto-Sync &amp; Training Controls</span></div>
+          <div class="row-2">
+            <div>
+              <label>Auto-Sync VPS (Exact Result Time)</label>
+              <select id="autoSyncToggle">
+                <option value="true">Enabled</option>
+                <option value="false">Manual</option>
+              </select>
+            </div>
+            <div>
+              <label>Auto-Train &amp; Predict</label>
+              <select id="autoTrainToggle">
+                <option value="true">Enabled</option>
+                <option value="false">Manual</option>
+              </select>
+            </div>
+          </div>
+          <div id="statusMsg" class="status-toast"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: COLOR & NUMBER -->
+  <div id="modeCN" style="display:none;">
+    <div class="grid">
+      <div>
+        <div class="card">
+          <div class="card-title">
+            <span>Color &amp; Digit AI Prediction <span class="pill" id="cnIssueTimePill" style="margin-left:6px;">--</span></span>
+            <span class="pill" id="cnEntropyBadge">Entropy: -- / 3.32 bits</span>
+          </div>
+          <div class="cn-hero">
+            <div class="pred-box">
+              <div class="lbl">Color Signal</div>
+              <div class="val" id="cnColorPick">--</div>
+              <div class="sub" id="cnColorProbs">G: --% | R: --% | V: --%</div>
+            </div>
+            <div class="pred-box">
+              <div class="lbl">Top-3 Numbers</div>
+              <div class="val" id="cnTopNums" style="margin-top:10px;">--</div>
+              <div class="sub" style="margin-top:8px;">Highest Ensemble Likelihood</div>
+            </div>
+          </div>
+
+          <div style="font-size:0.78rem;color:var(--muted);font-weight:700;margin-bottom:4px;">Digit Probability Distribution (0–9)</div>
+          <div class="prob-bars" id="cnDigitBars"></div>
+          <div id="cnBetBanner" style="margin-top:12px;padding:10px 14px;border-radius:10px;background:rgba(245,200,55,0.12);border:1px solid var(--border);font-size:0.83rem;display:none;"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>Color &amp; Top-3 Accuracy by Hour (IST 00h–23h)</span>
+            <span style="font-size:0.74rem;color:var(--muted);">Green = Color % | Blue = Top-3 %</span>
+          </div>
+          <div class="hour-grid" id="cnHourlyChart"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>Color &amp; Number Prediction History</span></div>
+          <div class="scroll-table">
+            <table>
+              <thead>
+                <tr><th>Issue</th><th>Color Pick</th><th>Top-3</th><th>Actual</th><th>Color</th><th>Top-3</th></tr>
+              </thead>
+              <tbody id="cnHistoryBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <div class="card-title"><span>Color &amp; Number Accuracy</span></div>
+          <div class="stat-strip" style="grid-template-columns: repeat(2, 1fr);">
+            <div class="stat-mini"><div class="v" id="cnColorAcc">--%</div><div class="k">Live Color Hit Rate</div></div>
+            <div class="stat-mini"><div class="v" id="cnTop3Acc">--%</div><div class="k">Live Top-3 Hit Rate</div></div>
+            <div class="stat-mini"><div class="v" id="cnHotDigits">--</div><div class="k">Hot Digits</div></div>
+            <div class="stat-mini"><div class="v" id="cnColdDigits">--</div><div class="k">Overdue Digits</div></div>
+          </div>
+
+          <div class="chart-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.74rem;color:var(--muted);margin-bottom:6px;">
+              <span>Cumulative Color &amp; Top-3 Accuracy Trend</span>
+              <span style="font-size:0.7rem;">Green = Color | Blue = Top-3</span>
+            </div>
+            <svg id="cnAccSvg" viewBox="0 0 340 110" style="width:100%;height:110px;display:block;"></svg>
+          </div>
+
+          <div style="font-size:0.76rem;color:var(--muted);font-weight:700;margin-bottom:6px;">Missing-Number Gap Heatmap (0–9)</div>
+          <div class="prob-bars" id="cnMissingHeatmap"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>Model Training Runs</span></div>
+          <div class="scroll-table" style="max-height:200px;">
+            <table>
+              <thead>
+                <tr><th>Run</th><th>Samples</th><th>Size %</th><th>Color %</th><th>Top-3 %</th><th>Loss</th></tr>
+              </thead>
+              <tbody id="trainingRunsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- TAB 3: AI BET PLANNER (2 SYSTEMS: BIG/SMALL & NUMBER) -->
+  <div id="modeBR" style="display:none;">
+    <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
+      <button class="btn btn-gold btn-sm" id="btnSubBS" onclick="switchBetSub('size')">System 1: Big / Small Bet (&#8377;)</button>
+      <button class="btn btn-emerald btn-sm" id="btnSubNum" onclick="switchBetSub('number')">System 2: Number (0–9) Bet (&#8377;)</button>
+    </div>
+
+    <div id="betSubSize">
+    <div class="grid">
+      <div>
+        <div class="card">
+          <div class="card-title">
+            <span>AI Bet Planner &amp; Profit Tracker</span>
+            <span class="pill" id="brStatusPill">No Active Plan</span>
+          </div>
+
+          <div class="stat-strip">
+            <div class="stat-mini"><div class="v" id="brCurBal">&#8377;0</div><div class="k">Current Balance</div></div>
+            <div class="stat-mini"><div class="v" id="brNetPnl">&#8377;0</div><div class="k">Net Profit / Loss</div></div>
+            <div class="stat-mini"><div class="v" id="brTargetVal">&#8377;0</div><div class="k">Target Balance</div></div>
+            <div class="stat-mini"><div class="v" id="brRoiVal">0%</div><div class="k">ROI %</div></div>
+          </div>
+
+          <div class="chart-box">
+            <div style="display:flex;justify-content:space-between;font-size:0.74rem;color:var(--muted);margin-bottom:6px;">
+              <span>Progress to Target</span>
+              <span id="brProgressLbl">0%</span>
+            </div>
+            <div class="bar-track" style="height:12px;"><div class="bar-fill" id="brProgressBar" style="width:0%"></div></div>
+          </div>
+
+          <div class="bs-hero" style="margin-bottom:14px;">
+            <div class="bs-top">
+              <div>
+                <div style="font-size:0.74rem;color:var(--muted);text-transform:uppercase;font-weight:700;">Next Round AI Decision &nbsp;<span class="pill" id="brIssueTimePill" style="padding:2px 8px;font-size:0.68rem;">--</span></div>
+                <div class="bs-pick" id="brActionVal" style="font-size:2rem;color:var(--gold-2);">--</div>
+              </div>
+              <div class="bs-meta">
+                <div class="conf" id="brStakeVal">&#8377;0</div>
+                <div class="sub" id="brExpProfit">Expected Win: +&#8377;0.00</div>
+              </div>
+            </div>
+            <div style="margin-top:10px;font-size:0.82rem;color:var(--muted);" id="brReasonText">Configure your starting balance (e.g. &#8377;20) and target on the right, then click "Start Bet Plan".</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>Betting &amp; Skip Ledger (Full Session History)</span>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <span style="font-size:0.75rem;color:var(--muted);" id="brCountsSummary">0W / 0L / 0S</span>
+              <a href="/api/bankroll/export" id="exportBankrollLink" class="btn btn-emerald btn-sm">Export Bet CSV</a>
+            </div>
+          </div>
+          <div class="scroll-table" style="max-height:380px;">
+            <table>
+              <thead>
+                <tr><th>Issue</th><th>Action</th><th>Pick</th><th>Stake</th><th>Actual</th><th>P&amp;L</th><th>Balance</th><th>Status</th><th>Time</th></tr>
+              </thead>
+              <tbody id="brLedgerBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <div class="card-title"><span>Account &amp; Target (AI Handles Rest)</span></div>
+          <div class="row-2">
+            <div>
+              <label>Your Balance (&#8377;)</label>
+              <input type="number" id="brInitInput" value="20" min="1" step="1" />
+            </div>
+            <div>
+              <label>Target Balance (&#8377;)</label>
+              <input type="number" id="brTargetInput" value="30" min="2" step="1" />
+            </div>
+          </div>
+          <p style="font-size:0.78rem;color:var(--muted);margin-bottom:12px;line-height:1.45;">
+            AI uses a selective filter (requires unanimous active model consensus &amp; &ge;62% confidence), Fractional Kelly stake sizing, and automatic stop-loss protection.
+          </p>
+          <button class="btn btn-gold" style="width:100%;justify-content:center;" onclick="startBankrollPlan('size')">Start AI Bet Plan</button>
+        </div>
+      </div>
+    </div>
+    </div>
+
+    <div id="betSubNumber" style="display:none;">
+      <div class="grid">
+        <div>
+          <div class="card">
+            <div class="card-title">
+              <span>Number (0–9) Bet Planner &amp; Profit Tracker (9x Payout)</span>
+              <span class="pill" id="nbrStatusPill">No Active Plan</span>
+            </div>
+            <div class="stat-strip">
+              <div class="stat-mini"><div class="v" id="nbrCurBal">&#8377;0</div><div class="k">Current Balance</div></div>
+              <div class="stat-mini"><div class="v" id="nbrNetPnl">&#8377;0</div><div class="k">Net Profit / Loss</div></div>
+              <div class="stat-mini"><div class="v" id="nbrTargetVal">&#8377;0</div><div class="k">Target Balance</div></div>
+              <div class="stat-mini"><div class="v" id="nbrRoiVal">0%</div><div class="k">ROI %</div></div>
+            </div>
+            <div class="chart-box">
+              <div style="display:flex;justify-content:space-between;font-size:0.74rem;color:var(--muted);margin-bottom:6px;">
+                <span>Progress to Target</span>
+                <span id="nbrProgressLbl">0%</span>
+              </div>
+              <div class="bar-track" style="height:12px;"><div class="bar-fill" id="nbrProgressBar" style="width:0%"></div></div>
+            </div>
+            <div class="bs-hero" style="margin-bottom:14px;">
+              <div class="bs-top">
+                <div>
+                  <div style="font-size:0.74rem;color:var(--muted);text-transform:uppercase;font-weight:700;">Next Round Number Decision &nbsp;<span class="pill" id="nbrIssueTimePill" style="padding:2px 8px;font-size:0.68rem;">--</span></div>
+                  <div class="bs-pick" id="nbrActionVal" style="font-size:1.8rem;color:var(--gold-2);">--</div>
+                </div>
+                <div class="bs-meta">
+                  <div class="conf" id="nbrStakeVal">&#8377;0</div>
+                  <div class="sub" id="nbrExpProfit">Expected Win: +&#8377;0.00</div>
+                </div>
+              </div>
+              <div style="margin-top:10px;font-size:0.82rem;color:var(--muted);" id="nbrReasonText">Configure your Number Bet balance and target on the right, then click "Start Number Bet Plan".</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>Number Betting &amp; Skip Ledger (Full Session History)</span>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <span style="font-size:0.75rem;color:var(--muted);" id="nbrCountsSummary">0W / 0L / 0S</span>
+                <a href="/api/bankroll/export?mode=number" id="exportNumBankrollLink" class="btn btn-emerald btn-sm">Export Number CSV</a>
+              </div>
+            </div>
+            <div class="scroll-table" style="max-height:380px;">
+              <table>
+                <thead>
+                  <tr><th>Issue</th><th>Action</th><th>Numbers</th><th>Stake</th><th>Actual</th><th>P&amp;L</th><th>Balance</th><th>Status</th><th>Time</th></tr>
+                </thead>
+                <tbody id="nbrLedgerBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card">
+            <div class="card-title"><span>Number Account &amp; Target (9x Payout)</span></div>
+            <div class="row-2">
+              <div>
+                <label>Your Balance (&#8377;)</label>
+                <input type="number" id="nbrInitInput" value="20" min="2" step="1" />
+              </div>
+              <div>
+                <label>Target Balance (&#8377;)</label>
+                <input type="number" id="nbrTargetInput" value="40" min="3" step="1" />
+              </div>
+            </div>
+            <p style="font-size:0.78rem;color:var(--muted);margin-bottom:12px;line-height:1.45;">
+              AI picks Top-2 (&ge;26% prob) or Top-3 (&ge;38% prob) digits at 8.82x net payout, skipping low-edge rounds automatically.
+            </p>
+            <button class="btn btn-gold" style="width:100%;justify-content:center;" onclick="startBankrollPlan('number')">Start Number Bet Plan</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="chartTooltip"></div>
+<script>
+const API_BASE = location.pathname.startsWith('/color') ? '/color/api' : '/api';
+const WS_URL = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + (location.pathname.startsWith('/color') ? '/color/ws' : '/ws');
+document.getElementById('exportCsvLink').href = `${API_BASE}/predictions/export`;
+document.getElementById('exportBankrollLink').href = `${API_BASE}/bankroll/export?mode=size`;
+document.getElementById('exportNumBankrollLink').href = `${API_BASE}/bankroll/export?mode=number`;
+
+function switchBetSub(sub) {
+  document.getElementById('betSubSize').style.display = sub === 'size' ? 'block' : 'none';
+  document.getElementById('betSubNumber').style.display = sub === 'number' ? 'block' : 'none';
+  document.getElementById('btnSubBS').className = sub === 'size' ? 'btn btn-gold btn-sm' : 'btn btn-emerald btn-sm';
+  document.getElementById('btnSubNum').className = sub === 'number' ? 'btn btn-gold btn-sm' : 'btn btn-emerald btn-sm';
+}
+
+function connectWS() {
+  const pill = document.getElementById('wsStatusPill');
+  try {
+    const ws = new WebSocket(WS_URL);
+    ws.onopen = () => {
+      pill.innerHTML = '<span class="dot"></span> WS: Live';
+    };
+    ws.onmessage = (ev) => {
+      try {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === 'update') {
+          refreshAll();
+        }
+      } catch {}
+    };
+    ws.onclose = () => {
+      pill.innerHTML = '<span class="dot off"></span> WS: Reconnecting';
+      setTimeout(connectWS, 3000);
+    };
+  } catch {
+    pill.innerHTML = '<span class="dot off"></span> WS: Offline';
+  }
+}
+connectWS();
+const ballClass = (n) => n === 0 ? 'ball-0' : (n === 5 ? 'ball-5' : ([1,3,7,9].includes(n) ? 'ball-green' : 'ball-red'));
+
+function switchMode(m) {
+  document.getElementById('modeBS').style.display = m === 'bs' ? 'block' : 'none';
+  document.getElementById('modeCN').style.display = m === 'cn' ? 'block' : 'none';
+  document.getElementById('modeBR').style.display = m === 'br' ? 'block' : 'none';
+  document.getElementById('btnModeBS').classList.toggle('active', m === 'bs');
+  document.getElementById('btnModeCN').classList.toggle('active', m === 'cn');
+  document.getElementById('btnModeBR').classList.toggle('active', m === 'br');
+}
+
+let lastSyncedMinute = -1;
+function updateClock() {
+  const now = new Date();
+  const targetSec = 5; // Kuro scrapes at :03s; local syncs once at :05s
+  const sec = now.getSeconds();
+  let rem = targetSec - sec;
+  if (rem <= 0) rem += 60;
+
+  const nextTime = new Date(now.getTime() + rem * 1000);
+  const istStr = nextTime.toLocaleTimeString('en-IN', {
+    timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+  });
+  document.getElementById('liveTimer').textContent = `Result in 00:${String(rem).padStart(2, '0')} (${istStr} IST)`;
+
+  // Trigger exactly once per minute when result arrives at :05s
+  const curMinKey = `${now.getHours()}:${now.getMinutes()}`;
+  if (sec === targetSec && lastSyncedMinute !== curMinKey) {
+    lastSyncedMinute = curMinKey;
+    if (document.getElementById('autoSyncToggle').value === 'true') {
+      syncOnceWhenResultArrives();
+    }
+  }
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+async function syncOnceWhenResultArrives() {
+  const res = await syncFromVps(true);
+  // If VPS was still writing at :03s, do one single fallback check 4s later
+  if (!res || !res.sync || res.sync.inserted === 0) {
+    setTimeout(() => syncFromVps(true), 4000);
+  }
+}
+
+function fmtShortTime(iso) {
+  try {
+    return new Date(iso).toLocaleTimeString('en-IN', {
+      timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true
+    }) + ' IST';
+  } catch { return ''; }
+}
+
+function setStatus(msg) {
+  const el = document.getElementById('statusMsg');
+  el.style.display = 'block';
+  el.textContent = msg;
+}
+
+function showTip(ev, html) {
+  const tip = document.getElementById('chartTooltip');
+  tip.innerHTML = html;
+  tip.style.display = 'block';
+  const x = Math.min(window.innerWidth - 230, ev.clientX + 14);
+  const y = Math.max(10, ev.clientY - 14);
+  tip.style.left = x + 'px';
+  tip.style.top = y + 'px';
+}
+function hideTip() {
+  document.getElementById('chartTooltip').style.display = 'none';
+}
+
+function attachSvgHover(svgEl, pointsData, crossId) {
+  svgEl.onmousemove = (ev) => {
+    if (!pointsData.length) return;
+    const rect = svgEl.getBoundingClientRect();
+    const relX = ((ev.clientX - rect.left) / rect.width) * 340;
+    let best = pointsData[0], bestDist = Math.abs(relX - best.x);
+    for (const pt of pointsData) {
+      const d = Math.abs(relX - pt.x);
+      if (d < bestDist) { best = pt; bestDist = d; }
+    }
+    const cross = document.getElementById(crossId);
+    if (cross) {
+      cross.setAttribute('x1', best.x.toFixed(1));
+      cross.setAttribute('x2', best.x.toFixed(1));
+      cross.style.display = 'block';
+    }
+    showTip(ev, best.html);
+  };
+  svgEl.onmouseleave = () => {
+    const cross = document.getElementById(crossId);
+    if (cross) cross.style.display = 'none';
+    hideTip();
+  };
+}
+
+function renderSvgCharts(items) {
+  const graded = [...items].reverse().filter(p => p.actual_number !== null);
+  const bsSvg = document.getElementById('bsAccSvg');
+  const cnSvg = document.getElementById('cnAccSvg');
+
+  const gridLines = `
+    <line x1="30" y1="10" x2="332" y2="10" stroke="rgba(255,255,255,0.07)" />
+    <line x1="30" y1="53" x2="332" y2="53" stroke="rgba(245,200,55,0.28)" stroke-dasharray="4,3" />
+    <line x1="30" y1="96" x2="332" y2="96" stroke="rgba(255,255,255,0.07)" />
+    <text x="25" y="14" text-anchor="end" fill="#9ec2b3" font-size="9">100%</text>
+    <text x="25" y="56" text-anchor="end" fill="#f5c837" font-size="9">50%</text>
+    <text x="25" y="99" text-anchor="end" fill="#9ec2b3" font-size="9">0%</text>
+  `;
+
+  if (!graded.length) {
+    bsSvg.innerHTML = gridLines + '<text x="180" y="56" text-anchor="middle" fill="#9ec2b3" font-size="11">Waiting for graded Big/Small predictions...</text>';
+    cnSvg.innerHTML = gridLines + '<text x="180" y="56" text-anchor="middle" fill="#9ec2b3" font-size="11">Waiting for graded Color/Number predictions...</text>';
+    document.getElementById('bsWinStreak').textContent = '0';
+    document.getElementById('bsTrendNow').textContent = 'Now: --%';
+    return;
+  }
+
+  let sHits = 0, cHits = 0, tHits = 0, streak = 0;
+  const ptsS = [], ptsC = [], ptsT = [], dotsS = [], hoverBS = [], hoverCN = [];
+  graded.forEach((p, i) => {
+    if (p.size_correct) { sHits++; streak++; } else { streak = 0; }
+    if (p.color_correct) cHits++;
+    if (p.top3_correct) tHits++;
+    const x = graded.length === 1 ? 181 : 34 + (i / (graded.length - 1)) * 294;
+    const accS = sHits / (i + 1);
+    const accC = cHits / (i + 1);
+    const accT = tHits / (i + 1);
+    const yS = 96 - accS * 86;
+    const yC = 96 - accC * 86;
+    const yT = 96 - accT * 86;
+    ptsS.push(`${x.toFixed(1)},${yS.toFixed(1)}`);
+    ptsC.push(`${x.toFixed(1)},${yC.toFixed(1)}`);
+    ptsT.push(`${x.toFixed(1)},${yT.toFixed(1)}`);
+    const dotCol = p.size_correct ? '#19a967' : '#e64a4a';
+    dotsS.push(`<circle cx="${x.toFixed(1)}" cy="${yS.toFixed(1)}" r="3.4" fill="${dotCol}" stroke="#062b1e" stroke-width="1" />`);
+    hoverBS.push({
+      x,
+      html: `<strong style="color:var(--gold-2)">#${i+1} • Issue ${p.issue_no}</strong><br>Accuracy: <b>${(accS*100).toFixed(1)}%</b> (${sHits}/${i+1})<br>Pick: <b>${p.predicted_size.toUpperCase()}</b> (${(p.size_prob*100).toFixed(0)}%) | Actual: <b>${p.actual_size.toUpperCase()} (${p.actual_number})</b> • <b style="color:${dotCol}">${p.size_correct ? 'HIT' : 'MISS'}</b>`
+    });
+    hoverCN.push({
+      x,
+      html: `<strong style="color:var(--gold-2)">#${i+1} • Issue ${p.issue_no}</strong><br>Color Acc: <b style="color:var(--green)">${(accC*100).toFixed(1)}%</b> | Top-3 Acc: <b style="color:var(--small)">${(accT*100).toFixed(1)}%</b><br>Actual: <b>${p.actual_number} (${p.actual_color})</b>`
+    });
+  });
+
+  const lastAcc = ((sHits / graded.length) * 100).toFixed(1);
+  document.getElementById('bsWinStreak').textContent = String(streak);
+  document.getElementById('bsTrendNow').textContent = `Now: ${lastAcc}% (${sHits}/${graded.length})`;
+
+  const firstX = graded.length === 1 ? 181 : 34;
+  const lastX = graded.length === 1 ? 181 : 328;
+  const areaPts = `${firstX},96 ${ptsS.join(' ')} ${lastX},96`;
+
+  bsSvg.innerHTML = `
+    <defs>
+      <linearGradient id="bsGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#f5c837" stop-opacity="0.32" />
+        <stop offset="100%" stop-color="#f5c837" stop-opacity="0.02" />
+      </linearGradient>
+    </defs>
+    ${gridLines}
+    <line id="bsCross" x1="0" y1="8" x2="0" y2="98" stroke="rgba(255,255,255,0.35)" stroke-dasharray="2,2" style="display:none;" />
+    <polygon points="${areaPts}" fill="url(#bsGrad)" />
+    <polyline fill="none" stroke="#f5c837" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" points="${ptsS.join(' ')}" />
+    ${dotsS.join('')}
+  `;
+
+  cnSvg.innerHTML = `
+    ${gridLines}
+    <line id="cnCross" x1="0" y1="8" x2="0" y2="98" stroke="rgba(255,255,255,0.35)" stroke-dasharray="2,2" style="display:none;" />
+    <polyline fill="none" stroke="#19a967" stroke-width="2.3" stroke-linejoin="round" points="${ptsC.join(' ')}" />
+    <polyline fill="none" stroke="#60a5fa" stroke-width="2.3" stroke-linejoin="round" points="${ptsT.join(' ')}" />
+  `;
+
+  attachSvgHover(bsSvg, hoverBS, 'bsCross');
+  attachSvgHover(cnSvg, hoverCN, 'cnCross');
+}
+
+let latestModelAcc = {};
+async function refreshAll() {
+  const [rRes, mRes, pRes, runsRes, brRes, nbrRes] = await Promise.all([
+    fetch(`${API_BASE}/rounds?limit=40`).then(r => r.json()),
+    fetch(`${API_BASE}/model/status`).then(r => r.json()),
+    fetch(`${API_BASE}/predictions?limit=100`).then(r => r.json()),
+    fetch(`${API_BASE}/model/runs?limit=20`).then(r => r.json()),
+    fetch(`${API_BASE}/bankroll/status?mode=size`).then(r => r.json()),
+    fetch(`${API_BASE}/bankroll/status?mode=number`).then(r => r.json()),
+  ]);
+  latestModelAcc = pRes.model_accuracy || {};
+
+  document.getElementById('roundsCountPill').textContent = `${rRes.stats.total_rounds} Rounds`;
+  if (rRes.next_issue_guess) document.getElementById('nextIssueLabel').textContent = rRes.next_issue_guess;
+  document.getElementById('bsValBadge').textContent = mRes.latest_run ? `Val Acc: ${(mRes.latest_run.size_accuracy * 100).toFixed(1)}%` : 'Val Acc: --%';
+
+  // Bead Road (last 30)
+  const last30 = [...rRes.rounds.slice(0, 30)].reverse();
+  document.getElementById('bsBeadRoad').innerHTML = last30.map(r =>
+    `<div class="bead bead-${r.size}" title="${r.issue_no}: ${r.number}">${r.size === 'big' ? 'B' : 'S'}</div>`
+  ).join('');
+  const ss = rRes.stats.size_streak || {label:'none', count:0};
+  document.getElementById('bsStreakBadge').textContent = `Current: ${ss.label.toUpperCase()} x${ss.count}`;
+
+  // Patterns & Stats
+  const pat = rRes.patterns || {};
+  document.getElementById('bsFlipRate').textContent = pat.size_flip_rate !== undefined ? `${(pat.size_flip_rate * 100).toFixed(1)}%` : '--%';
+  document.getElementById('bsRatio100').textContent = rRes.stats.big_ratio !== undefined ? `${(rRes.stats.big_ratio * 100).toFixed(1)}%` : '--%';
+  document.getElementById('cnEntropyBadge').textContent = `Entropy: ${pat.entropy_bits || '--'} / 3.32 bits`;
+  document.getElementById('cnHotDigits').textContent = (pat.hot_digits || []).join(', ') || '--';
+  document.getElementById('cnColdDigits').textContent = (pat.cold_digits || []).join(', ') || '--';
+
+  const sr = pat.streak_reversal || {};
+  document.getElementById('streakBarsContainer').innerHTML = Object.entries(sr).map(([k, v]) => `
+    <div class="bar-row">
+      <span style="width:32px;font-weight:700;">${k}</span>
+      <div class="bar-track"><div class="bar-fill" style="width:${(v.reversal_rate*100).toFixed(0)}%"></div></div>
+      <span style="width:74px;text-align:right;color:var(--muted);">${(v.reversal_rate*100).toFixed(0)}% (${v.samples})</span>
+    </div>
+  `).join('');
+
+  const miss = rRes.stats.missing || {};
+  document.getElementById('cnMissingHeatmap').innerHTML = Object.entries(miss).map(([d, gap]) => `
+    <div class="prob-item">
+      <span class="ball ${ballClass(Number(d))}" style="width:24px;height:24px;font-size:0.78rem;">${d}</span>
+      <div style="font-size:0.74rem;margin-top:4px;color:${gap >= 15 ? 'var(--gold-2)' : 'var(--muted)'};">Gap: ${gap}</div>
+    </div>
+  `).join('');
+
+  // 24-Hour Accuracy Charts (IST)
+  const nowIstHour = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' })).getHours();
+  const hAcc = pRes.hourly_accuracy || [];
+  const accColor = (v) => v === null ? 'rgba(255,255,255,0.12)' : (v >= 55 ? 'var(--green)' : (v >= 50 ? 'var(--gold)' : 'var(--red)'));
+
+  document.getElementById('bsHourlyChart').innerHTML = hAcc.map(h => {
+    const val = h.live_graded > 0 ? h.live_size_acc : null;
+    const tag = `${h.live_size_hits}/${h.live_graded}`;
+    const tip = `${h.label} IST | Live: ${val !== null ? val + '%' : '0%'} (${h.live_size_hits}/${h.live_graded})`;
+    return `
+      <div class="hour-col ${h.hour === nowIstHour ? 'now' : ''}" onmousemove="showTip(event, '${tip}')" onmouseleave="hideTip()">
+        <div style="font-weight:700;color:${h.hour === nowIstHour ? 'var(--gold-2)' : 'var(--muted)'};">${String(h.hour).padStart(2,'0')}h</div>
+        <div class="hour-vbar" style="justify-content:flex-end;">
+          ${val !== null ? `<div style="height:${Math.min(100, val)}%;background:${accColor(val)};"></div>` : ''}
+        </div>
+        <div style="color:${val !== null ? accColor(val) : 'var(--muted)'};font-weight:800;">${val !== null ? Math.round(val) + '%' : '0%'}</div>
+        <div style="color:var(--muted);font-size:0.62rem;">${tag}</div>
+      </div>
+    `;
+  }).join('');
+
+  document.getElementById('cnHourlyChart').innerHTML = hAcc.map(h => {
+    const cVal = h.live_graded > 0 ? h.live_color_acc : null;
+    const tVal = h.live_graded > 0 ? h.live_top3_acc : null;
+    const tip = `${h.label} IST | Color: ${cVal !== null ? cVal + '%' : '0%'} (${h.live_color_hits}/${h.live_graded}) | Top-3: ${tVal !== null ? tVal + '%' : '0%'} (${h.live_top3_hits}/${h.live_graded})`;
+    return `
+      <div class="hour-col ${h.hour === nowIstHour ? 'now' : ''}" onmousemove="showTip(event, '${tip}')" onmouseleave="hideTip()">
+        <div style="font-weight:700;color:${h.hour === nowIstHour ? 'var(--gold-2)' : 'var(--muted)'};">${String(h.hour).padStart(2,'0')}h</div>
+        <div class="hour-vbar" style="flex-direction:row;align-items:flex-end;gap:2px;width:18px;">
+          ${cVal !== null ? `<div style="width:8px;height:${Math.min(100, cVal)}%;background:var(--green);"></div>` : ''}
+          ${tVal !== null ? `<div style="width:8px;height:${Math.min(100, tVal)}%;background:var(--small);"></div>` : ''}
+        </div>
+        <div style="color:${cVal !== null ? 'var(--green)' : 'var(--muted)'};font-weight:700;">${cVal !== null ? Math.round(cVal) + '%' : '0%'}</div>
+        <div style="color:${tVal !== null ? 'var(--small)' : 'var(--muted)'};font-size:0.62rem;">T3:${tVal !== null ? Math.round(tVal) + '%' : '0%'}</div>
+      </div>
+    `;
+  }).join('');
+
+  // Accuracy & History Tables
+  const st = pRes.stats;
+  const graded = st.graded || 0;
+  document.getElementById('bsLogSummary').textContent = `${graded} graded / ${st.total || 0} total`;
+  document.getElementById('bsLiveAcc').textContent = graded ? `${Math.round((st.size_hits / graded) * 100)}%` : '--%';
+  document.getElementById('cnColorAcc').textContent = graded ? `${Math.round((st.color_hits / graded) * 100)}%` : '--%';
+  document.getElementById('cnTop3Acc').textContent = graded ? `${Math.round((st.top3_hits / graded) * 100)}%` : '--%';
+
+  document.getElementById('bsHistoryBody').innerHTML = pRes.items.map(p => `
+    <tr>
+      <td style="font-variant-numeric:tabular-nums;">${p.issue_no}</td>
+      <td><span class="tag tag-${p.predicted_size}">${p.predicted_size}</span></td>
+      <td>${(p.size_prob * 100).toFixed(1)}%</td>
+      <td>${p.actual_size ? `<span class="tag tag-${p.actual_size}">${p.actual_size} (${p.actual_number})</span>` : '<span style="color:var(--muted)">Pending</span>'}</td>
+      <td>${p.actual_number !== null ? `<span class="tag ${p.size_correct ? 'tag-hit' : 'tag-miss'}">${p.size_correct ? 'HIT' : 'MISS'}</span>` : '--'}</td>
+      <td style="color:var(--muted);">${fmtShortTime(p.created_at)}</td>
+    </tr>
+  `).join('');
+
+  document.getElementById('cnHistoryBody').innerHTML = pRes.items.map(p => `
+    <tr>
+      <td style="font-variant-numeric:tabular-nums;">${p.issue_no.slice(-6)}</td>
+      <td>${p.predicted_color}</td>
+      <td>${p.top_numbers.join(', ')}</td>
+      <td>${p.actual_number !== null ? `<span class="ball ${ballClass(p.actual_number)}" style="width:24px;height:24px;font-size:0.76rem;">${p.actual_number}</span>` : '--'}</td>
+      <td>${p.actual_number !== null ? `<span class="tag ${p.color_correct ? 'tag-hit' : 'tag-miss'}">${p.color_correct ? 'HIT' : 'MISS'}</span>` : '--'}</td>
+      <td>${p.actual_number !== null ? `<span class="tag ${p.top3_correct ? 'tag-hit' : 'tag-miss'}">${p.top3_correct ? 'HIT' : 'MISS'}</span>` : '--'}</td>
+    </tr>
+  `).join('');
+
+  document.getElementById('trainingRunsBody').innerHTML = (runsRes.runs || []).map(r => `
+    <tr>
+      <td>#${r.id}</td>
+      <td>${r.samples_count}</td>
+      <td>${(r.size_accuracy * 100).toFixed(1)}%</td>
+      <td>${(r.color_accuracy * 100).toFixed(1)}%</td>
+      <td>${(r.top3_accuracy * 100).toFixed(1)}%</td>
+      <td>${r.final_loss}</td>
+    </tr>
+  `).join('');
+
+  renderSvgCharts(pRes.items);
+  renderBankroll(brRes);
+  renderNumberBankroll(nbrRes);
+  if (pRes.items && pRes.items.length > 0) {
+    applyPredictionToUI(pRes.items[0].issue_no, pRes.items[0], pRes.items[0].created_at);
+  }
+}
+
+function renderBankroll(brRes) {
+  const s = brRes.session;
+  const bets = brRes.bets || [];
+  if (!s) {
+    document.getElementById('brStatusPill').textContent = 'No Active Plan';
+    document.getElementById('bsBetBanner').style.display = 'none';
+    return;
+  }
+  const pnl = s.current_balance - s.initial_balance;
+  const roi = s.initial_balance > 0 ? (pnl / s.initial_balance) * 100 : 0;
+  const prog = s.target_balance > s.initial_balance
+    ? Math.max(0, Math.min(100, ((s.current_balance - s.initial_balance) / (s.target_balance - s.initial_balance)) * 100))
+    : 100;
+
+  document.getElementById('brStatusPill').textContent = s.status;
+  document.getElementById('brCurBal').textContent = `₹${s.current_balance.toFixed(2)}`;
+  const pnlEl = document.getElementById('brNetPnl');
+  pnlEl.textContent = `${pnl >= 0 ? '+' : ''}₹${pnl.toFixed(2)}`;
+  pnlEl.style.color = pnl >= 0 ? 'var(--green)' : 'var(--red)';
+  document.getElementById('brTargetVal').textContent = `₹${s.target_balance.toFixed(0)}`;
+  document.getElementById('brRoiVal').textContent = `${roi >= 0 ? '+' : ''}${roi.toFixed(1)}%`;
+  document.getElementById('brProgressBar').style.width = `${prog.toFixed(1)}%`;
+  document.getElementById('brProgressLbl').textContent = `${prog.toFixed(1)}% (₹${s.initial_balance} → ₹${s.target_balance})`;
+
+  const latest = bets[0];
+  if (latest) {
+    document.getElementById('brIssueTimePill').textContent = `Issue: ${latest.issue_no} • ${fmtShortTime(latest.created_at)}`;
+    const actEl = document.getElementById('brActionVal');
+    actEl.textContent = latest.action === 'BET' ? `BET ${latest.pick.toUpperCase()}` : latest.action;
+    actEl.style.color = latest.action === 'BET' ? (latest.pick === 'big' ? 'var(--big)' : 'var(--small)') : 'var(--muted)';
+    document.getElementById('brStakeVal').textContent = `₹${latest.stake.toFixed(0)}`;
+    document.getElementById('brExpProfit').textContent = latest.action === 'BET' ? `Expected Win: +₹${(latest.stake * 0.96).toFixed(2)}` : 'No risk this round';
+    document.getElementById('brReasonText').textContent = latest.reason;
+
+    const banner = document.getElementById('bsBetBanner');
+    banner.style.display = 'block';
+    banner.innerHTML = `<strong>Bet Planner [${latest.issue_no} • ${fmtShortTime(latest.created_at)}] (₹${s.current_balance.toFixed(2)} / Target ₹${s.target_balance}):</strong> ${latest.action === 'BET' ? `<b style="color:var(--gold-2)">BET ${latest.pick.toUpperCase()} ₹${latest.stake}</b>` : `<b>${latest.action}</b>`} — ${latest.reason}`;
+  }
+
+  const wonCnt = bets.filter(b => b.status === 'WON').length;
+  const lostCnt = bets.filter(b => b.status === 'LOST').length;
+  const skipCnt = bets.filter(b => b.status === 'SKIPPED').length;
+  document.getElementById('brCountsSummary').textContent = `${wonCnt}W / ${lostCnt}L / ${skipCnt}S (${bets.length} total)`;
+
+  document.getElementById('brLedgerBody').innerHTML = bets.map(b => `
+    <tr>
+      <td style="font-variant-numeric:tabular-nums;">${b.issue_no}</td>
+      <td><b>${b.action}</b></td>
+      <td>${b.pick !== 'NONE' ? `<span class="tag tag-${b.pick}">${b.pick}</span>` : '--'}</td>
+      <td>₹${b.stake.toFixed(0)}</td>
+      <td>${b.actual_number !== null ? `${b.actual_size.toUpperCase()} (${b.actual_number})` : 'Pending'}</td>
+      <td style="color:${b.pnl > 0 ? 'var(--green)' : (b.pnl < 0 ? 'var(--red)' : 'var(--muted)')};font-weight:700;">${b.pnl !== null ? `${b.pnl >= 0 ? '+' : ''}₹${b.pnl.toFixed(2)}` : '--'}</td>
+      <td>${b.balance_after !== null ? `₹${b.balance_after.toFixed(2)}` : '--'}</td>
+      <td><span class="tag ${b.status === 'WON' ? 'tag-hit' : (b.status === 'LOST' ? 'tag-miss' : 'tag-small')}">${b.status}</span></td>
+      <td style="color:var(--muted);">${fmtShortTime(b.created_at)}</td>
+    </tr>
+  `).join('');
+}
+
+function renderNumberBankroll(nbrRes) {
+  const s = nbrRes.session;
+  const bets = nbrRes.bets || [];
+  if (!s) {
+    document.getElementById('nbrStatusPill').textContent = 'No Active Plan';
+    document.getElementById('cnBetBanner').style.display = 'none';
+    return;
+  }
+  const pnl = s.current_balance - s.initial_balance;
+  const roi = s.initial_balance > 0 ? (pnl / s.initial_balance) * 100 : 0;
+  const prog = s.target_balance > s.initial_balance
+    ? Math.max(0, Math.min(100, ((s.current_balance - s.initial_balance) / (s.target_balance - s.initial_balance)) * 100))
+    : 100;
+
+  document.getElementById('nbrStatusPill').textContent = s.status;
+  document.getElementById('nbrCurBal').textContent = `₹${s.current_balance.toFixed(2)}`;
+  const pnlEl = document.getElementById('nbrNetPnl');
+  pnlEl.textContent = `${pnl >= 0 ? '+' : ''}₹${pnl.toFixed(2)}`;
+  pnlEl.style.color = pnl >= 0 ? 'var(--green)' : 'var(--red)';
+  document.getElementById('nbrTargetVal').textContent = `₹${s.target_balance.toFixed(0)}`;
+  document.getElementById('nbrRoiVal').textContent = `${roi >= 0 ? '+' : ''}${roi.toFixed(1)}%`;
+  document.getElementById('nbrProgressBar').style.width = `${prog.toFixed(1)}%`;
+  document.getElementById('nbrProgressLbl').textContent = `${prog.toFixed(1)}% (₹${s.initial_balance} → ₹${s.target_balance})`;
+
+  const latest = bets[0];
+  if (latest) {
+    document.getElementById('nbrIssueTimePill').textContent = `Issue: ${latest.issue_no} • ${fmtShortTime(latest.created_at)}`;
+    const actEl = document.getElementById('nbrActionVal');
+    actEl.textContent = latest.action === 'BET' ? `BET [${latest.pick}]` : latest.action;
+    actEl.style.color = latest.action === 'BET' ? 'var(--gold-2)' : 'var(--muted)';
+    document.getElementById('nbrStakeVal').textContent = `₹${latest.stake.toFixed(0)}`;
+    const k = Math.max(1, String(latest.pick).split(',').filter(Boolean).length);
+    const exp = latest.action === 'BET' ? ((latest.stake / k) * 8.82 - latest.stake) : 0;
+    document.getElementById('nbrExpProfit').textContent = latest.action === 'BET' ? `Expected Win: +₹${exp.toFixed(2)}` : 'No risk this round';
+    document.getElementById('nbrReasonText').textContent = latest.reason;
+
+    const banner = document.getElementById('cnBetBanner');
+    banner.style.display = 'block';
+    banner.innerHTML = `<strong>Number Bet Planner [${latest.issue_no} • ${fmtShortTime(latest.created_at)}] (₹${s.current_balance.toFixed(2)} / Target ₹${s.target_balance}):</strong> ${latest.action === 'BET' ? `<b style="color:var(--gold-2)">BET [${latest.pick}] Total ₹${latest.stake}</b>` : `<b>${latest.action}</b>`} — ${latest.reason}`;
+  }
+
+  const wonCnt = bets.filter(b => b.status === 'WON').length;
+  const lostCnt = bets.filter(b => b.status === 'LOST').length;
+  const skipCnt = bets.filter(b => b.status === 'SKIPPED').length;
+  document.getElementById('nbrCountsSummary').textContent = `${wonCnt}W / ${lostCnt}L / ${skipCnt}S (${bets.length} total)`;
+
+  document.getElementById('nbrLedgerBody').innerHTML = bets.map(b => `
+    <tr>
+      <td style="font-variant-numeric:tabular-nums;">${b.issue_no}</td>
+      <td><b>${b.action}</b></td>
+      <td>${b.pick !== 'NONE' ? b.pick.split(',').map(n => `<span class="ball ${ballClass(Number(n))}" style="width:22px;height:22px;font-size:0.72rem;margin:0 2px;">${n}</span>`).join('') : '--'}</td>
+      <td>₹${b.stake.toFixed(0)}</td>
+      <td>${b.actual_number !== null ? `<span class="ball ${ballClass(b.actual_number)}" style="width:22px;height:22px;font-size:0.72rem;">${b.actual_number}</span>` : 'Pending'}</td>
+      <td style="color:${b.pnl > 0 ? 'var(--green)' : (b.pnl < 0 ? 'var(--red)' : 'var(--muted)')};font-weight:700;">${b.pnl !== null ? `${b.pnl >= 0 ? '+' : ''}₹${b.pnl.toFixed(2)}` : '--'}</td>
+      <td>${b.balance_after !== null ? `₹${b.balance_after.toFixed(2)}` : '--'}</td>
+      <td><span class="tag ${b.status === 'WON' ? 'tag-hit' : (b.status === 'LOST' ? 'tag-miss' : 'tag-small')}">${b.status}</span></td>
+      <td style="color:var(--muted);">${fmtShortTime(b.created_at)}</td>
+    </tr>
+  `).join('');
+}
+
+async function startBankrollPlan(mode = 'size') {
+  const isNum = mode === 'number';
+  const payload = {
+    initial_balance: Number(document.getElementById(isNum ? 'nbrInitInput' : 'brInitInput').value) || 20,
+    target_balance: Number(document.getElementById(isNum ? 'nbrTargetInput' : 'brTargetInput').value) || (isNum ? 40 : 30),
+    strategy: 'auto',
+    mode,
+  };
+  await fetch(`${API_BASE}/bankroll/start`, {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload)
+  });
+  setStatus(`Started ${isNum ? 'Number' : 'Big/Small'} ₹${payload.initial_balance} → ₹${payload.target_balance} plan.`);
+  await refreshAll();
+}
+
+async function syncFromVps(autoTrainIfNew = false) {
+  try {
+    const res = await fetch(`${API_BASE}/rounds/sync-vps`, { method: 'POST' }).then(r => r.json());
+    document.getElementById('vpsStatusPill').innerHTML = `<span class="dot"></span> Kuro VPS: ${res.total_vps} live`;
+    if (res.sync.inserted > 0 && autoTrainIfNew && document.getElementById('autoTrainToggle').value === 'true') {
+      await trainModel();
+      await runPrediction();
+    } else if (res.sync.inserted > 0) {
+      await refreshAll();
+    }
+    return res;
+  } catch {
+    document.getElementById('vpsStatusPill').innerHTML = `<span class="dot off"></span> Kuro VPS: Offline`;
+    return null;
+  }
+}
+
+async function syncAndTrain() {
+  setStatus('Syncing from Kuro VPS and training models...');
+  await syncFromVps(false);
+  await trainModel();
+  await runPrediction();
+}
+
+async function trainModel() {
+  const res = await fetch(`${API_BASE}/model/train`, { method: 'POST' }).then(r => r.json());
+  if (res.ok) setStatus(`Trained on ${res.samples_count} rounds | Size Val: ${(res.size_accuracy*100).toFixed(1)}%`);
+  await refreshAll();
+}
+
+function applyPredictionToUI(issueNo, p, createdAt) {
+  const issueTimeTxt = `Issue: ${issueNo} • ${fmtShortTime(createdAt || new Date().toISOString())}`;
+  document.getElementById('bsIssueTimePill').textContent = issueTimeTxt;
+  document.getElementById('cnIssueTimePill').textContent = issueTimeTxt;
+
+  // Tab 1: Big / Small
+  const bsPick = document.getElementById('bsPickVal');
+  bsPick.textContent = p.predicted_size;
+  bsPick.style.color = p.predicted_size === 'big' ? 'var(--big)' : 'var(--small)';
+  const confPct = (p.size_prob * 100).toFixed(1);
+  document.getElementById('bsConfVal').textContent = `${confPct}%`;
+  document.getElementById('bsSignalTier').textContent = `Confidence Tier: ${p.size_prob >= 0.65 ? 'HIGH' : (p.size_prob >= 0.56 ? 'MEDIUM' : 'LOW')}`;
+
+  const bigPct = p.predicted_size === 'big' ? p.size_prob * 100 : (1 - p.size_prob) * 100;
+  const smallPct = 100 - bigPct;
+  document.getElementById('bsSmallBar').style.width = `${smallPct.toFixed(1)}%`;
+  document.getElementById('bsBigBar').style.width = `${bigPct.toFixed(1)}%`;
+  document.getElementById('bsSmallLbl').textContent = `SMALL: ${smallPct.toFixed(1)}%`;
+  document.getElementById('bsBigLbl').textContent = `BIG: ${bigPct.toFixed(1)}%`;
+
+  const mb = p.model_breakdown || {};
+  const fmtAcc = (k) => {
+    const a = latestModelAcc[k];
+    if (!a || !a.total) return '<span style="float:right;color:var(--muted);font-weight:600;">Acc: --</span>';
+    const col = a.acc >= 55 ? 'var(--green)' : (a.acc >= 50 ? 'var(--gold-2)' : 'var(--red)');
+    return `<span style="float:right;color:${col};font-weight:800;">Acc: ${a.acc}% (${a.hits}/${a.total})</span>`;
+  };
+  const fmtWt = (m) => {
+    if (!m || m.weight === undefined) return '';
+    if (m.muted) return '<span class="tag tag-miss" style="margin-left:6px;">MUTED (&lt;48%)</span>';
+    return `<span style="color:var(--muted);font-size:0.74rem;margin-left:6px;">Wt: ${Math.round(m.weight * 100)}%</span>`;
+  };
+  if (mb.xgboost_gpu) {
+    document.getElementById('bsModelVotes').innerHTML = `
+      <div class="model-chip" style="${mb.xgboost_gpu.muted ? 'opacity:0.55;' : ''}"><strong>XGBoost (RTX 3050) ${fmtAcc('xgboost_gpu')}</strong>Call: <b style="color:var(--${mb.xgboost_gpu.size})">${mb.xgboost_gpu.size.toUpperCase()}</b> (${(mb.xgboost_gpu.size_conf*100).toFixed(0)}%) ${fmtWt(mb.xgboost_gpu)}</div>
+      <div class="model-chip" style="${mb.lightgbm.muted ? 'opacity:0.55;' : ''}"><strong>LightGBM (CPU) ${fmtAcc('lightgbm')}</strong>Call: <b style="color:var(--${mb.lightgbm.size})">${mb.lightgbm.size.toUpperCase()}</b> (${(mb.lightgbm.size_conf*100).toFixed(0)}%) ${fmtWt(mb.lightgbm)}</div>
+      <div class="model-chip" style="${mb.extra_trees.muted ? 'opacity:0.55;' : ''}"><strong>ExtraTrees (250 Trees) ${fmtAcc('extra_trees')}</strong>Call: <b style="color:var(--${mb.extra_trees.size})">${mb.extra_trees.size.toUpperCase()}</b> (${(mb.extra_trees.size_conf*100).toFixed(0)}%) ${fmtWt(mb.extra_trees)}</div>
+      <div class="model-chip" style="${mb.mlp_neural_net.muted ? 'opacity:0.55;' : ''}"><strong>Deep MLP (64→32) ${fmtAcc('mlp_neural_net')}</strong>Call: <b style="color:var(--${mb.mlp_neural_net.size})">${mb.mlp_neural_net.size.toUpperCase()}</b> (${(mb.mlp_neural_net.size_conf*100).toFixed(0)}%) ${fmtWt(mb.mlp_neural_net)}</div>
+    `;
+  }
+
+  // Tab 2: Color & Number
+  const cEl = document.getElementById('cnColorPick');
+  cEl.textContent = p.predicted_color;
+  cEl.style.color = `var(--${p.predicted_color})`;
+  document.getElementById('cnColorProbs').textContent = `G: ${(p.color_probs.green*100).toFixed(0)}% | R: ${(p.color_probs.red*100).toFixed(0)}% | V: ${(p.color_probs.violet*100).toFixed(0)}%`;
+  document.getElementById('cnTopNums').innerHTML = p.top_numbers.map(n => `<span class="ball ball-lg ${ballClass(n)}" style="margin:0 4px;">${n}</span>`).join('');
+  document.getElementById('cnDigitBars').innerHTML = Object.entries(p.number_probs).map(([d, pr]) => `
+    <div class="prob-item">
+      <span class="ball ${ballClass(Number(d))}" style="width:24px;height:24px;font-size:0.78rem;">${d}</span>
+      <div class="prob-bar-wrap"><div class="prob-bar-fill" style="width:${Math.min(100, pr * 380)}%;"></div></div>
+      <div style="font-size:0.72rem;color:var(--muted);">${(pr * 100).toFixed(1)}%</div>
+    </div>
+  `).join('');
+}
+
+async function runPrediction() {
+  const nextIssue = document.getElementById('nextIssueLabel').textContent;
+
+  const res = await fetch(`${API_BASE}/predict`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      issue_no: nextIssue !== '--' ? nextIssue : null
+    })
+  }).then(r => r.json());
+
+  await refreshAll();
+}
+
+syncFromVps(false).then(() => refreshAll());
+</script>
+</body>
+</html>

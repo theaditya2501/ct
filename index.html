@@ -1,0 +1,229 @@
+<!DOCTYPE html><html lang=zh-CN style="background-color: #9195a3"><head><link rel=icon type=image/png href=/static/manifest/link-logo.png><meta charset=utf-8><meta http-equiv=X-UA-Compatible content="IE=edge"><meta name=apple-mobile-web-app-capable content=yes><meta name=apple-mobile-web-app-status-bar-style content=black><meta name=apple-mobile-web-app-title content=98BET><meta name=application-name content=98BET><meta name=format-detection content="telephone=yes"><meta name=mobile-web-app-capable content=yes><meta http-equiv=Cache-Control content="no-cache, no-store, must-revalidate"><meta http-equiv=Pragma content=no-cache><meta http-equiv=Expires content=0><meta property=og:title content=Muluwin><meta property=og:description content="Muluwin-Fair and safe, fast withdrawal"><meta property=og:type content=website><meta property=og:image content=/static/manifest/logo-192x192.png><meta property=og:site_name content=Muluwin><meta name=twitter:card content=summary_large_image><meta name=twitter:title content=Muluwin><meta name=twitter:description content="Muluwin-Fair and safe, fast withdrawal"><meta name=twitter:image content=/static/manifest/logo-192x192.png><title>Mulu Win</title><script>var coverSupport =
+            'CSS' in window &&
+            typeof CSS.supports === 'function' &&
+            (CSS.supports('top: env(a)') || CSS.supports('top: constant(a)'))
+        document.write(
+            '<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0' +
+            (coverSupport ? ', viewport-fit=cover' : '') +
+            '" />'
+        )
+
+        document.addEventListener('DOMContentLoaded', function () {
+            // var splashText = document.getElementById('splash-text')
+            // splashText.innerText = 'Withdraw fast, safe and stable' // 设置文本内容
+            // splashText.style.opacity = 1
+            // var splashTextcopyright = document.getElementById('splash-text-copyright')
+            // splashTextcopyright.innerText = 'Copyright © All Rights Reserved by MuluWin.COM' // 设置文本内容
+            // splashTextcopyright.style.opacity = 1
+            document.title = 'MuluWin'
+        })
+
+
+        if ('serviceWorker' in navigator) {
+            // console.log("支持serviceWorker")
+            window.addEventListener('load', () => {
+                navigator.serviceWorker
+                    .register('./static/manifest/firebase-messaging-sw.js')
+                    .then(registration => {
+                    })
+                    .catch(error => {
+                        // console.log('Service Worker 注册失败:', error);
+                    })
+            })
+        } else {
+            // console.log("不支持serviceWorker")
+        }
+
+        const storedObject = localStorage.getItem('errorUrls')
+        window.errorUrls = storedObject ? JSON.parse(storedObject) : {}
+
+        function sendToServiceWorker() {
+            if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+                navigator.serviceWorker.controller.postMessage(
+                    {
+                        action: 'errorUrls',
+                        key: 'errorUrls',
+                        value: window.errorUrls || {},
+                    },
+                    [
+                        /* transfer list */
+                    ]
+                )
+            }
+        }
+
+        sendToServiceWorker()
+
+        function addErrorUrl(url) {
+            if (!window.errorUrls[url]) {
+                window.errorUrls[url] = 0
+            }
+            fetch(url, {cache: 'no-store'})
+                .then(response => response.text())
+                .then(text => {
+                    // 处理文本
+                })
+            window.errorUrls[url] = window.errorUrls[url] + 1
+            localStorage.setItem('errorUrls', JSON.stringify(window.errorUrls))
+
+            sendToServiceWorker()
+        }
+
+        function reloadScriptWithTimestamp(src) {
+            let script = document.createElement('script')
+            const time = new Date().getTime()
+            script.src = src + `?t=` + time
+            script.onerror = function () {
+                // console.log('Failed to load script with timestamp')
+            }
+            document.head.appendChild(script)
+        }
+
+        window.onerror = function (message, source, lineno, colno, error) {
+            if (source.endsWith('.js') && error instanceof SyntaxError) {
+                // reloadScriptWithTimestamp(source); // 重新加载触发错误的脚本
+                // 检查错误来源是否包含指定路径
+                if (
+                    source.includes('/static/js/chunk-vendors.') ||
+                    source.includes('/static/js/index.')
+                ) {
+                    // console.log('Error in target script detected. Attempting to reload...')
+                    reloadScriptWithTimestamp(source)
+                } else {
+                    // console.error('Error in load script detected.', source)
+                    // 在这里可以执行其他操作
+                    const loadingDiv = document.getElementById('splash')
+                    if (loadingDiv) {
+                        loadingDiv.classList.add('splash-hidden') // 使用类来隐藏元素
+                    }
+                    addErrorUrl(source)
+                }
+            }
+            return false // 允许错误继续传播，避免其他全局错误处理器被阻止
+        }</script><link rel=stylesheet href=./static/index.2da1efab.css><link rel=manifest href=/static/manifest/manifest.json><script>var _paq = window._paq = window._paq || [];
+		if (window.currentPlayerId) {                                                                                
+			_paq.push(['setUserId', String(window.currentPlayerId)]);                                                  
+		}
+		// trackPageView 由 matomoPageTrack mixin 在每次路由切换时触发，避免 SPA 切换路由时漏追踪
+		(function() {
+            var u="//rfvhxb5.com/";
+            _paq.push(['setTrackerUrl', u+'matomo.php']);
+            _paq.push(['setSiteId', '3']);
+            var d=document, g=d.createElement('script'), s=d.getElementsByTagName('script')[0];
+            g.async=true; g.src=u+'matomo.js';
+            s.parentNode.insertBefore(g,s);
+		})();</script></head><body><noscript><strong>Please enable JavaScript to continue.</strong></noscript><div id=splash class="start-page daman start-page-width"><div><div class=header-logo><div></div></div><div class="dice daman"></div><div id=splash-text><p style="opacity: 0;">Withdraw fast, safe and stable</p></div><div class="logo daman"></div><div class=serviceBox style="visibility: hidden"><a href=https://live.csmuluwin.com><img src=/static/manifest/india_icon_sevice_new.png alt=""></a></div><div id=splash-text-copyright class=copyright style="color: #fff; opacity: 0">Copyright © All Rights Reserved by MuluWin.COM</div></div></div><div id=app></div><script src="./static/jschunk-vendors.js?v=1796889946405"></script><script src="./static/jsindex.js?v=1796889946405"></script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"17bf715ee018430bb5ea570a5ee7d2c6","r":1,"spa":2}' crossorigin="anonymous"></script>
+</body><style>.start-page {
+        position: fixed;
+        z-index: 9999;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        display: grid;
+        place-items: center;
+    }
+
+    .start-page-width {
+        max-width: 400px;
+        left: 50%;
+        transform: translateX(-50%);
+    }
+
+    .header-logo {
+        position: absolute;
+        top: 5.5%;
+        left: 0;
+        width: 100%;
+    }
+
+    .start-page.daman {
+        background-color: #063a29;
+        background-image: url('/static/manifest/bg.png?v=2.0.0');
+        background-position: center;
+        background-repeat: no-repeat;
+        background-size: cover;
+    }
+
+    .start-page > div {
+        position: relative;
+        width: min(100%, 75vh);
+        aspect-ratio: 3 / 4;
+        flex: none;
+    }
+
+    .header-logo > div {
+        width: 52%;
+        aspect-ratio: 1080 / 279;
+        margin: 0 auto;
+        background-image: url('/static/manifest/game_66slots_logo.png?v=2.0.0');
+        background-position: center;
+        background-repeat: no-repeat;
+        background-size: contain;
+    }
+
+    .splash-hidden {
+        display: none;
+    }
+
+    .start-page > div > .dice.daman {
+        position: absolute;
+        top: 17.4%;
+        left: 0;
+        display: block;
+        width: 100%;
+        aspect-ratio: 1536 / 1294;
+        background-image: url('/static/manifest/element.png?v=2.0.0');
+        background-position: center;
+        background-repeat: no-repeat;
+        background-size: contain;
+    }
+
+    #splash-text {
+        position: absolute;
+        top: 77.8%;
+        left: 0;
+        display: block;
+        width: 100%;
+        aspect-ratio: 1536 / 454;
+        margin: 0;
+        background-image: url('/static/manifest/content.png?v=2.0.0');
+        background-position: center top;
+        background-repeat: no-repeat;
+        background-size: contain;
+    }
+
+    #splash-text p {
+        display: none;
+    }
+
+    .start-page .logo.daman {
+        display: none;
+    }
+
+    .start-page .serviceBox {
+        position: fixed;
+        bottom: 10vh;
+        right: 20px;
+        display: block;
+        visibility: visible !important;
+    }
+
+    .start-page .serviceBox img {
+        width: 60px;
+        height: 60px;
+    }
+
+    .copyright {
+        margin-top: 20px;
+        font-size: 0.8rem;
+        color: red;
+    }
+
+
+    @media screen and (max-width: 960px) {
+        .start-page-width {
+            max-width: 1080px;
+        }
+    }</style></html>

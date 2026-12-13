@@ -1,0 +1,4 @@
+<svg preserveAspectRatio="none" viewBox="0 0 335 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <path d="M334.5.5v99H.5V.5h334Z" fill="url(#paint)" stroke="#FFE9A7"/>
+  <defs><linearGradient id="paint" x1="5.7" y1="100" x2="208.43" y2="224.56" gradientUnits="userSpaceOnUse"><stop stop-color="#FFFC44"/><stop offset=".11" stop-color="#FFD500"/><stop offset=".457" stop-color="#FFE600"/><stop offset=".736" stop-color="#FFB700"/><stop offset=".816" stop-color="#E08700"/><stop offset=".871" stop-color="#D88300"/><stop offset=".946" stop-color="#C57800"/><stop offset="1" stop-color="#FFD500"/></linearGradient></defs>
+</svg>

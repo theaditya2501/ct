@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+*.db
+*.sqlite
+*.npz
+*.joblib
+*.zip
+.env
+*.log
+node_modules/
+browser-profile/

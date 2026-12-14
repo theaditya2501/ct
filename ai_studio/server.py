@@ -156,6 +156,14 @@ async def _background_auto_loop() -> None:
                             sess_n["current_balance"], sess_n["target_balance"], sess_n["stop_loss"], local_pred
                         )
                         db.record_planned_bet(sess_n["id"], next_issue, plan_n, 0.0)
+
+                    br_col = db.get_active_bankroll("color")
+                    sess_c = br_col.get("session")
+                    if sess_c and sess_c["status"] == "ACTIVE":
+                        plan_c = bankroll.compute_color_bet_plan(
+                            sess_c["current_balance"], sess_c["target_balance"], sess_c["stop_loss"], local_pred
+                        )
+                        db.record_planned_bet(sess_c["id"], next_issue, plan_c, max(local_pred["color_probs"].values()))
                     await ws_manager.broadcast({"type": "update", "issue_no": next_issue})
         except Exception:
             pass
@@ -354,6 +362,18 @@ def predict(payload: PredictRequest) -> Dict[str, Any]:
         )
         db.record_planned_bet(sess_n["id"], next_issue, br_num_plan, 0.0)
 
+    br_col_state = db.get_active_bankroll("color")
+    br_col_plan = None
+    sess_c = br_col_state.get("session")
+    if sess_c and sess_c["status"] == "ACTIVE":
+        br_col_plan = bankroll.compute_color_bet_plan(
+            current_balance=sess_c["current_balance"],
+            target_balance=sess_c["target_balance"],
+            stop_loss=sess_c["stop_loss"],
+            prediction=local_pred,
+        )
+        db.record_planned_bet(sess_c["id"], next_issue, br_col_plan, max(local_pred["color_probs"].values()))
+
     return {
         "id": pred_id,
         "issue_no": next_issue,
@@ -361,6 +381,7 @@ def predict(payload: PredictRequest) -> Dict[str, Any]:
         "stats": stats,
         "bankroll_plan": br_plan,
         "number_plan": br_num_plan,
+        "color_plan": br_col_plan,
     }
 
 
@@ -368,9 +389,8 @@ def predict(payload: PredictRequest) -> Dict[str, Any]:
 def start_bankroll(payload: BankrollStartRequest) -> Dict[str, Any]:
     if payload.initial_balance < 1:
         raise HTTPException(status_code=400, detail="Initial balance must be at least 1")
-    mode = "number" if payload.mode == "number" else "size"
-    auto_stop = round(payload.initial_balance * 0.2, 2) if payload.initial_balance >= 10 else 0.0
-    stop_loss = max(0.0, payload.stop_loss) if payload.stop_loss is not None else auto_stop
+    mode = payload.mode if payload.mode in ("size", "number", "color") else "size"
+    stop_loss = max(0.0, payload.stop_loss) if payload.stop_loss is not None else 0.0
     min_conf = max(50.0, min(95.0, payload.min_confidence)) if payload.min_confidence is not None else 62.0
 
     sess = db.create_bankroll_session(
@@ -392,6 +412,13 @@ def start_bankroll(payload: BankrollStartRequest) -> Dict[str, Any]:
             stop_loss=sess["stop_loss"],
             prediction=local_pred,
         )
+    elif mode == "color":
+        plan = bankroll.compute_color_bet_plan(
+            current_balance=sess["current_balance"],
+            target_balance=sess["target_balance"],
+            stop_loss=sess["stop_loss"],
+            prediction=local_pred,
+        )
     else:
         plan = bankroll.compute_bet_plan(
             current_balance=sess["current_balance"],
@@ -407,13 +434,20 @@ def start_bankroll(payload: BankrollStartRequest) -> Dict[str, Any]:
 
 
 @app.get("/api/bankroll/status")
-def bankroll_status(mode: str = "size") -> Dict[str, Any]:
-    return db.get_active_bankroll("number" if mode == "number" else "size")
+def bankroll_status(mode: str = "size", session_id: Optional[int] = None) -> Dict[str, Any]:
+    m = mode if mode in ("size", "number", "color") else "size"
+    return db.get_active_bankroll(m, session_id=session_id)
+
+
+@app.get("/api/bankroll/sessions")
+def bankroll_sessions(mode: str = "size", limit: int = 30) -> Dict[str, Any]:
+    m = mode if mode in ("size", "number", "color") else "size"
+    return {"sessions": db.list_bankroll_sessions(m, limit=limit)}
 
 
 @app.get("/api/bankroll/export")
 def export_bankroll_csv(mode: str = "size") -> PlainTextResponse:
-    m = "number" if mode == "number" else "size"
+    m = mode if mode in ("size", "number", "color") else "size"
     br = db.get_active_bankroll(m)
     buf = io.StringIO()
     writer = csv.writer(buf)

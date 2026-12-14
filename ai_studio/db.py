@@ -227,8 +227,8 @@ def upsert_rounds(items: List[Dict[str, Any]], default_source: str = "live") -> 
             sess_status = "ACTIVE"
             if new_bal >= sess["target_balance"]:
                 sess_status = "TARGET_REACHED"
-            elif new_bal <= sess["stop_loss"] or new_bal < 1.0:
-                sess_status = "STOP_LOSS_HIT"
+            elif new_bal < 1.0:
+                sess_status = "LOSS"
 
             cur.execute(
                 """
@@ -517,7 +517,7 @@ def reconcile_pending() -> Dict[str, int]:
     # 2. Settle PENDING bankroll bets in chronological order
     cur.execute(
         """
-        SELECT b.*, r.number AS r_num, r.size AS r_size
+        SELECT b.*, r.number AS r_num, r.size AS r_size, r.color AS r_color, r.color_secondary AS r_sec
         FROM bankroll_bets b
         JOIN rounds r ON b.issue_no = r.issue_no
         WHERE b.status = 'PENDING'
@@ -538,6 +538,19 @@ def reconcile_pending() -> Dict[str, int]:
                 stake_per_num = bet["stake"] / k
                 won = str(bet["r_num"]) in picks
                 pnl = round(stake_per_num * 8.82 - bet["stake"], 2) if won else round(-bet["stake"], 2)
+            elif sess_mode == "color":
+                pk = str(bet["pick"]).lower()
+                if pk == "violet":
+                    won = (bet["r_sec"] == "violet")
+                    pnl = round(bet["stake"] * 3.41, 2) if won else round(-bet["stake"], 2)
+                else:
+                    won = (pk == bet["r_color"])
+                    if won and bet["r_sec"] == "violet":
+                        pnl = round(bet["stake"] * 0.47, 2)  # WinGo half-win on 0/5
+                    elif won:
+                        pnl = round(bet["stake"] * 0.96, 2)
+                    else:
+                        pnl = round(-bet["stake"], 2)
             else:
                 won = (bet["pick"] == bet["r_size"])
                 pnl = round(bet["stake"] * 0.96, 2) if won else round(-bet["stake"], 2)
@@ -553,8 +566,8 @@ def reconcile_pending() -> Dict[str, int]:
         sess_status = "ACTIVE"
         if new_bal >= sess["target_balance"]:
             sess_status = "TARGET_REACHED"
-        elif new_bal <= sess["stop_loss"] or new_bal < 1.0:
-            sess_status = "STOP_LOSS_HIT"
+        elif new_bal < 1.0:
+            sess_status = "LOSS"
 
         cur.execute(
             """
@@ -579,12 +592,15 @@ def reconcile_pending() -> Dict[str, int]:
     return {"graded_preds": graded_preds, "settled_bets": settled_bets}
 
 
-def get_active_bankroll(mode: str = "size") -> Dict[str, Any]:
+def get_active_bankroll(mode: str = "size", session_id: Optional[int] = None) -> Dict[str, Any]:
     reconcile_pending()
     init_db()
     conn = get_conn()
     cur = conn.cursor()
-    cur.execute("SELECT * FROM bankroll_sessions WHERE COALESCE(mode, 'size') = ? ORDER BY id DESC LIMIT 1", (mode,))
+    if session_id is not None:
+        cur.execute("SELECT * FROM bankroll_sessions WHERE id = ?", (session_id,))
+    else:
+        cur.execute("SELECT * FROM bankroll_sessions WHERE COALESCE(mode, 'size') = ? ORDER BY id DESC LIMIT 1", (mode,))
     sess = cur.fetchone()
     if not sess:
         conn.close()
@@ -594,6 +610,31 @@ def get_active_bankroll(mode: str = "size") -> Dict[str, Any]:
     bets = [dict(r) for r in cur.fetchall()]
     conn.close()
     return {"session": sess_d, "bets": bets}
+
+
+def list_bankroll_sessions(mode: str = "size", limit: int = 30) -> List[Dict[str, Any]]:
+    init_db()
+    conn = get_conn()
+    cur = conn.cursor()
+    cur.execute(
+        """
+        SELECT s.*,
+               COUNT(b.id) AS total_rows,
+               SUM(CASE WHEN b.status = 'WON' THEN 1 ELSE 0 END) AS wins,
+               SUM(CASE WHEN b.status = 'LOST' THEN 1 ELSE 0 END) AS losses,
+               SUM(CASE WHEN b.status = 'SKIPPED' THEN 1 ELSE 0 END) AS skips
+        FROM bankroll_sessions s
+        LEFT JOIN bankroll_bets b ON b.session_id = s.id
+        WHERE COALESCE(s.mode, 'size') = ?
+        GROUP BY s.id
+        ORDER BY s.id DESC
+        LIMIT ?
+        """,
+        (mode, limit),
+    )
+    rows = [dict(r) for r in cur.fetchall()]
+    conn.close()
+    return rows
 
 
 def record_planned_bet(session_id: int, issue_no: str, plan: Dict[str, Any], confidence: float) -> Dict[str, Any]:

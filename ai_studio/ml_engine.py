@@ -6,6 +6,7 @@ import joblib
 import numpy as np
 from lightgbm import LGBMClassifier
 from sklearn.ensemble import ExtraTreesClassifier
+from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
 from xgboost import XGBClassifier
 
@@ -13,6 +14,7 @@ WEIGHTS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "model_w
 BUNDLE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ml_bundle.joblib")
 WINDOW_SIZE = 30
 MIN_TRAIN_ROUNDS = 45
+MAX_TRAIN_ROUNDS = 1440
 
 COLOR_MAP = {"green": 0, "red": 1, "violet": 2}
 INV_COLOR_MAP = {0: "green", 1: "red", 2: "violet"}
@@ -245,6 +247,8 @@ def compute_hourly_accuracy(rounds_asc: List[Dict[str, Any]], pred_items: List[D
             b_data = joblib.load(BUNDLE_PATH)
             X, y_size, y_color, y_num = build_dataset(rounds_asc)
             X_n = b_data["scaler"].transform(X)
+            if "keep_mask" in b_data and len(b_data["keep_mask"]) == X_n.shape[1]:
+                X_n = X_n[:, b_data["keep_mask"]]
 
             p_s = b_data["xgb_s"].predict(X_n)
             p_c = b_data["xgb_c"].predict(X_n)
@@ -346,13 +350,34 @@ def extract_feature_vector(history: List[Dict[str, Any]], window: int = WINDOW_S
         else:
             feats.append(0.5)
 
-    # 3c. Digit delta, sum, and mirror features
+    # 3c. Digit delta, sum, mirror, and bucket/parity regime features
     if len(nums) >= 2:
         feats.append((nums[-1] - nums[-2]) / 9.0)
         feats.append((nums[-1] + nums[-2]) / 18.0)
         feats.append(1.0 if nums[-1] == (9 - nums[-2]) else 0.0)
     else:
         feats.extend([0.0, 0.5, 0.0])
+
+    # 3d. Regime run-length, autocorrelation (lag 1 & 2), and parity flip rate
+    runs, cur_r = [], 1
+    for i in range(1, len(sizes)):
+        if sizes[i] == sizes[i - 1]:
+            cur_r += 1
+        else:
+            runs.append(cur_r)
+            cur_r = 1
+    runs.append(cur_r)
+    feats.append(min(5.0, float(np.mean(runs))) / 5.0)
+
+    s_centered = np.array(sizes, dtype=np.float32) * 2.0 - 1.0
+    ac1 = float(np.mean(s_centered[1:] * s_centered[:-1])) if len(s_centered) >= 4 else 0.0
+    ac2 = float(np.mean(s_centered[2:] * s_centered[:-2])) if len(s_centered) >= 5 else 0.0
+    feats.append(ac1)
+    feats.append(ac2)
+
+    parities = [n % 2 for n in nums[-10:]]
+    par_flips = sum(1 for i in range(1, len(parities)) if parities[i] != parities[i - 1]) / max(1, len(parities) - 1)
+    feats.append(float(par_flips))
 
     # 4. Short (30) & Wide (120) digit frequencies & missing gaps
     recent_30 = [int(r["number"]) for r in history[-30:]]
@@ -367,7 +392,7 @@ def extract_feature_vector(history: List[Dict[str, Any]], window: int = WINDOW_S
             gap += 1
         feats.append(min(gap, 40) / 40.0)
 
-    # 5. IST Time-of-Day & Issue-Index Cyclic Features
+    # 5. IST Time-of-Day, 5m/10m Cycle & Issue-Index Cyclic Features
     ist = timezone(timedelta(hours=5, minutes=30))
     raw_ts = str(history[-1].get("recorded_at", ""))
     try:
@@ -385,6 +410,8 @@ def extract_feature_vector(history: List[Dict[str, Any]], window: int = WINDOW_S
     feats.append(float(np.cos(hr_ang)))
     feats.append(float(np.sin(mn_ang)))
     feats.append(float(np.cos(mn_ang)))
+    feats.append(1.0 if mn % 5 == 0 else 0.0)
+    feats.append(1.0 if mn % 10 == 0 else 0.0)
 
     last_issue = str(history[-1].get("issue_no", "0"))
     try:
@@ -639,18 +666,18 @@ def _make_xgb(num_class: int, seed: int = 42) -> XGBClassifier:
     return XGBClassifier(**kwargs)
 
 
-def _fit_xgb_safe(model: XGBClassifier, X: np.ndarray, y: np.ndarray) -> XGBClassifier:
+def _fit_xgb_safe(model: XGBClassifier, X: np.ndarray, y: np.ndarray, sample_weight: np.ndarray | None = None) -> XGBClassifier:
     try:
-        model.fit(X, y)
+        model.fit(X, y, sample_weight=sample_weight)
         return model
     except Exception:
         model.set_params(device="cpu")
-        model.fit(X, y)
+        model.fit(X, y, sample_weight=sample_weight)
         return model
 
 
 def train_local_models(rounds_asc: List[Dict[str, Any]]) -> Dict[str, Any]:
-    """Train GPU XGBoost + LightGBM + ExtraTrees (250 trees) + Deep MLP (64->32)."""
+    """Train on sliding window (last 1,440 rounds) with recency weights & feature pruning."""
     if len(rounds_asc) < MIN_TRAIN_ROUNDS:
         return {
             "ok": False,
@@ -658,7 +685,8 @@ def train_local_models(rounds_asc: List[Dict[str, Any]]) -> Dict[str, Any]:
             "samples_count": len(rounds_asc),
         }
 
-    X, y_size, y_color, y_num = build_dataset(rounds_asc)
+    rounds_win = rounds_asc[-MAX_TRAIN_ROUNDS:]
+    X, y_size, y_color, y_num = build_dataset(rounds_win)
     split = max(12, int(len(X) * 0.8))
     X_train, X_val = X[:split], X[split:]
     ys_s_tr, ys_s_val = y_size[:split], y_size[split:]
@@ -669,29 +697,72 @@ def train_local_models(rounds_asc: List[Dict[str, Any]]) -> Dict[str, Any]:
     X_tr_n = scaler_val.fit_transform(X_train)
     X_val_n = scaler_val.transform(X_val) if len(X_val) > 0 else X_tr_n
 
-    xgb_s_v = _fit_xgb_safe(_make_xgb(2, 42), X_tr_n, ys_s_tr)
-    xgb_c_v = _fit_xgb_safe(_make_xgb(3, 43), X_tr_n, ys_c_tr)
-    xgb_n_v = _fit_xgb_safe(_make_xgb(10, 44), X_tr_n, ys_n_tr)
-
     n_jobs = 2 if os.name != "nt" else -1
+    sw_tr = np.exp(np.linspace(-0.7, 0.0, len(X_tr_n)))
+
+    # Feature pruning: keep top 65% most informative features via ExtraTrees importance
+    pruner = ExtraTreesClassifier(n_estimators=120, max_depth=6, random_state=42, n_jobs=n_jobs)
+    pruner.fit(X_tr_n, ys_s_tr, sample_weight=sw_tr)
+    k_keep = max(40, int(X_tr_n.shape[1] * 0.65))
+    top_idx = np.argsort(pruner.feature_importances_)[-k_keep:]
+    keep_mask = np.zeros(X_tr_n.shape[1], dtype=bool)
+    keep_mask[top_idx] = True
+
+    X_tr_p = X_tr_n[:, keep_mask]
+    X_val_p = X_val_n[:, keep_mask]
+
+    xgb_s_v = _fit_xgb_safe(_make_xgb(2, 42), X_tr_p, ys_s_tr, sw_tr)
+    xgb_c_v = _fit_xgb_safe(_make_xgb(3, 43), X_tr_p, ys_c_tr, sw_tr)
+    xgb_n_v = _fit_xgb_safe(_make_xgb(10, 44), X_tr_p, ys_n_tr, sw_tr)
+
     lgb_s_v = LGBMClassifier(n_estimators=140, num_leaves=15, learning_rate=0.045, subsample=0.8, min_child_samples=15, random_state=42, n_jobs=n_jobs, verbose=-1)
-    lgb_s_v.fit(X_tr_n, ys_s_tr)
+    lgb_s_v.fit(X_tr_p, ys_s_tr, sample_weight=sw_tr)
+    lgb_c_v = LGBMClassifier(n_estimators=120, num_leaves=12, learning_rate=0.045, subsample=0.8, min_child_samples=15, random_state=43, n_jobs=n_jobs, verbose=-1)
+    lgb_c_v.fit(X_tr_p, ys_c_tr, sample_weight=sw_tr)
+    lgb_n_v = LGBMClassifier(n_estimators=120, num_leaves=12, learning_rate=0.045, subsample=0.8, min_child_samples=15, random_state=44, n_jobs=n_jobs, verbose=-1)
+    lgb_n_v.fit(X_tr_p, ys_n_tr, sample_weight=sw_tr)
 
     et_s_v = ExtraTreesClassifier(n_estimators=250, max_depth=8, min_samples_leaf=4, random_state=42, n_jobs=n_jobs)
-    et_s_v.fit(X_tr_n, ys_s_tr)
+    et_s_v.fit(X_tr_p, ys_s_tr, sample_weight=sw_tr)
+    et_c_v = ExtraTreesClassifier(n_estimators=200, max_depth=8, min_samples_leaf=4, random_state=43, n_jobs=n_jobs)
+    et_c_v.fit(X_tr_p, ys_c_tr, sample_weight=sw_tr)
+    et_n_v = ExtraTreesClassifier(n_estimators=200, max_depth=8, min_samples_leaf=4, random_state=44, n_jobs=n_jobs)
+    et_n_v.fit(X_tr_p, ys_n_tr, sample_weight=sw_tr)
 
-    mlp_s_v = DeepNumpyMLP(X.shape[1], 128, 64, 2, seed=42)
-    loss_s = mlp_s_v.fit(X_tr_n.astype(np.float32), ys_s_tr, epochs=220, lr=0.003, l2=4e-3)
+    mlp_s_v = DeepNumpyMLP(X_tr_p.shape[1], 128, 64, 2, seed=42)
+    loss_s = mlp_s_v.fit(X_tr_p.astype(np.float32), ys_s_tr, epochs=220, lr=0.003, l2=4e-3)
 
+    meta_s = None
     if len(X_val) > 0:
+        vp_xgb = xgb_s_v.predict_proba(X_val_p)[:, 1]
+        vp_lgb = lgb_s_v.predict_proba(X_val_p)[:, 1]
+        vp_et = et_s_v.predict_proba(X_val_p)[:, 1]
+        vp_mlp = mlp_s_v.predict_proba(X_val_p.astype(np.float32))[:, 1]
+
+        # Level-2 Regime Meta-Stacker trained on out-of-sample val predictions + regime features
+        # Regime cols in raw X_val: avg_run_len, ac1, ac2 are near the end of X
+        reg_feats = X_val_n[:, -10:-7]
+        meta_X = np.column_stack([vp_xgb, vp_lgb, vp_et, vp_mlp, reg_feats])
+        if len(np.unique(ys_s_val)) >= 2:
+            meta_s = LogisticRegression(C=0.5, max_iter=300)
+            meta_s.fit(meta_X, ys_s_val)
+
         p_s_blend = (
-            0.35 * xgb_s_v.predict_proba(X_val_n)
-            + 0.30 * lgb_s_v.predict_proba(X_val_n)
-            + 0.20 * et_s_v.predict_proba(X_val_n)
-            + 0.15 * mlp_s_v.predict_proba(X_val_n.astype(np.float32))
+            0.35 * xgb_s_v.predict_proba(X_val_p)
+            + 0.30 * lgb_s_v.predict_proba(X_val_p)
+            + 0.20 * et_s_v.predict_proba(X_val_p)
+            + 0.15 * mlp_s_v.predict_proba(X_val_p.astype(np.float32))
         ).argmax(axis=1)
-        p_c = xgb_c_v.predict(X_val_n)
-        p_n = xgb_n_v.predict_proba(X_val_n)
+        p_c = (
+            0.45 * xgb_c_v.predict_proba(X_val_p)
+            + 0.30 * lgb_c_v.predict_proba(X_val_p)
+            + 0.25 * et_c_v.predict_proba(X_val_p)
+        ).argmax(axis=1)
+        p_n = (
+            0.45 * xgb_n_v.predict_proba(X_val_p)
+            + 0.30 * lgb_n_v.predict_proba(X_val_p)
+            + 0.25 * et_n_v.predict_proba(X_val_p)
+        )
         size_acc = float(np.mean(p_s_blend == ys_s_val))
         color_acc = float(np.mean(p_c == ys_c_val))
         top3_idx = np.argsort(p_n, axis=1)[:, -3:]
@@ -699,32 +770,42 @@ def train_local_models(rounds_asc: List[Dict[str, Any]]) -> Dict[str, Any]:
     else:
         size_acc, color_acc, top3_acc = 0.5, 0.4, 0.3
 
-    # Retrain on 100% of data for live inference
+    # Retrain on 100% of sliding window with recency weights & pruned features
     scaler_all = StandardScaler()
     X_all_n = scaler_all.fit_transform(X)
+    sw_all = np.exp(np.linspace(-0.7, 0.0, len(X_all_n)))
+    X_all_p = X_all_n[:, keep_mask]
 
-    xgb_s_f = _fit_xgb_safe(_make_xgb(2, 42), X_all_n, y_size)
-    xgb_c_f = _fit_xgb_safe(_make_xgb(3, 43), X_all_n, y_color)
-    xgb_n_f = _fit_xgb_safe(_make_xgb(10, 44), X_all_n, y_num)
+    xgb_s_f = _fit_xgb_safe(_make_xgb(2, 42), X_all_p, y_size, sw_all)
+    xgb_c_f = _fit_xgb_safe(_make_xgb(3, 43), X_all_p, y_color, sw_all)
+    xgb_n_f = _fit_xgb_safe(_make_xgb(10, 44), X_all_p, y_num, sw_all)
 
     lgb_s_f = LGBMClassifier(n_estimators=140, num_leaves=15, learning_rate=0.045, subsample=0.8, min_child_samples=15, random_state=42, n_jobs=n_jobs, verbose=-1)
-    lgb_s_f.fit(X_all_n, y_size)
+    lgb_s_f.fit(X_all_p, y_size, sample_weight=sw_all)
+    lgb_c_f = LGBMClassifier(n_estimators=120, num_leaves=12, learning_rate=0.045, subsample=0.8, min_child_samples=15, random_state=43, n_jobs=n_jobs, verbose=-1)
+    lgb_c_f.fit(X_all_p, y_color, sample_weight=sw_all)
+    lgb_n_f = LGBMClassifier(n_estimators=120, num_leaves=12, learning_rate=0.045, subsample=0.8, min_child_samples=15, random_state=44, n_jobs=n_jobs, verbose=-1)
+    lgb_n_f.fit(X_all_p, y_num, sample_weight=sw_all)
 
     et_s_f = ExtraTreesClassifier(n_estimators=250, max_depth=8, min_samples_leaf=4, random_state=42, n_jobs=n_jobs)
-    et_s_f.fit(X_all_n, y_size)
+    et_s_f.fit(X_all_p, y_size, sample_weight=sw_all)
+    et_c_f = ExtraTreesClassifier(n_estimators=200, max_depth=8, min_samples_leaf=4, random_state=43, n_jobs=n_jobs)
+    et_c_f.fit(X_all_p, y_color, sample_weight=sw_all)
+    et_n_f = ExtraTreesClassifier(n_estimators=200, max_depth=8, min_samples_leaf=4, random_state=44, n_jobs=n_jobs)
+    et_n_f.fit(X_all_p, y_num, sample_weight=sw_all)
 
-    mlp_s_f = DeepNumpyMLP(X.shape[1], 128, 64, 2, seed=42)
-    mlp_s_f.fit(X_all_n.astype(np.float32), y_size, epochs=220, lr=0.003, l2=4e-3)
+    mlp_s_f = DeepNumpyMLP(X_all_p.shape[1], 128, 64, 2, seed=42)
+    mlp_s_f.fit(X_all_p.astype(np.float32), y_size, epochs=220, lr=0.003, l2=4e-3)
 
     joblib.dump(
         {
             "scaler": scaler_all,
-            "xgb_s": xgb_s_f,
-            "xgb_c": xgb_c_f,
-            "xgb_n": xgb_n_f,
-            "lgb_s": lgb_s_f,
-            "et_s": et_s_f,
+            "keep_mask": keep_mask,
+            "xgb_s": xgb_s_f, "xgb_c": xgb_c_f, "xgb_n": xgb_n_f,
+            "lgb_s": lgb_s_f, "lgb_c": lgb_c_f, "lgb_n": lgb_n_f,
+            "et_s": et_s_f, "et_c": et_c_f, "et_n": et_n_f,
             "mlp_s": mlp_s_f,
+            "meta_s": meta_s,
             "device": xgb_s_f.get_params().get("device", "cpu"),
         },
         BUNDLE_PATH,
@@ -732,7 +813,10 @@ def train_local_models(rounds_asc: List[Dict[str, Any]]) -> Dict[str, Any]:
 
     return {
         "ok": True,
-        "samples_count": len(rounds_asc),
+        "samples_count": len(rounds_win),
+        "total_db_rounds": len(rounds_asc),
+        "features_total": int(X.shape[1]),
+        "features_kept": int(np.sum(keep_mask)),
         "train_windows": len(X),
         "size_accuracy": round(size_acc, 4),
         "color_accuracy": round(color_acc, 4),
@@ -797,20 +881,36 @@ def predict_next_round(
     et_s_p = markov["size"]
     mlp_s_p = markov["size"]
     xgb_c_p = markov["color"]
+    lgb_c_p = markov["color"]
+    et_c_p = markov["color"]
     xgb_n_p = markov["number"]
+    lgb_n_p = markov["number"]
+    et_n_p = markov["number"]
+    meta_s_p = None
 
     if len(rounds_asc) >= WINDOW_SIZE and os.path.exists(BUNDLE_PATH):
         try:
             b = joblib.load(BUNDLE_PATH)
             x = extract_feature_vector(rounds_asc, WINDOW_SIZE).reshape(1, -1)
-            x_n = b["scaler"].transform(x)
+            x_n_full = b["scaler"].transform(x)
+            x_n = x_n_full[:, b["keep_mask"]] if ("keep_mask" in b and len(b["keep_mask"]) == x_n_full.shape[1]) else x_n_full
 
             xgb_s_p = b["xgb_s"].predict_proba(x_n)[0]
             lgb_s_p = b["lgb_s"].predict_proba(x_n)[0]
             et_s_p = b["et_s"].predict_proba(x_n)[0]
             mlp_s_p = b["mlp_s"].predict_proba(x_n.astype(np.float32))[0]
+
             xgb_c_p = b["xgb_c"].predict_proba(x_n)[0]
             xgb_n_p = b["xgb_n"].predict_proba(x_n)[0]
+            if "lgb_c" in b:
+                lgb_c_p = b["lgb_c"].predict_proba(x_n)[0]
+                et_c_p = b["et_c"].predict_proba(x_n)[0]
+                lgb_n_p = b["lgb_n"].predict_proba(x_n)[0]
+                et_n_p = b["et_n"].predict_proba(x_n)[0]
+            if b.get("meta_s") is not None:
+                reg_f = x_n_full[:, -10:-7]
+                m_x = np.column_stack([[xgb_s_p[1]], [lgb_s_p[1]], [et_s_p[1]], [mlp_s_p[1]], reg_f])
+                meta_s_p = b["meta_s"].predict_proba(m_x)[0]
             bundle_used = True
         except Exception:
             bundle_used = False
@@ -823,8 +923,10 @@ def predict_next_round(
             + dyn["extra_trees"]["weight"] * et_s_p
             + dyn["mlp_neural_net"]["weight"] * mlp_s_p
         )
-        ens_c = 0.70 * xgb_c_p + 0.30 * gap["color"]
-        ens_n = 0.70 * xgb_n_p + 0.30 * gap["number"]
+        if meta_s_p is not None:
+            ens_s = 0.65 * ens_s + 0.35 * meta_s_p
+        ens_c = 0.40 * xgb_c_p + 0.25 * lgb_c_p + 0.20 * et_c_p + 0.15 * gap["color"]
+        ens_n = 0.40 * xgb_n_p + 0.25 * lgb_n_p + 0.20 * et_n_p + 0.15 * gap["number"]
     else:
         ens_s = 0.60 * markov["size"] + 0.40 * gap["size"]
         ens_c = 0.60 * markov["color"] + 0.40 * gap["color"]

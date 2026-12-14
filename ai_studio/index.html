@@ -475,6 +475,7 @@
     <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
       <button class="btn btn-gold btn-sm" id="btnSubBS" onclick="switchBetSub('size')">System 1: Big / Small Bet (&#8377;)</button>
       <button class="btn btn-emerald btn-sm" id="btnSubNum" onclick="switchBetSub('number')">System 2: Number (0–9) Bet (&#8377;)</button>
+      <button class="btn btn-emerald btn-sm" id="btnSubCol" onclick="switchBetSub('color')">System 3: Color Bet (&#8377;)</button>
     </div>
 
     <div id="betSubSize">
@@ -549,9 +550,18 @@
             </div>
           </div>
           <p style="font-size:0.78rem;color:var(--muted);margin-bottom:12px;line-height:1.45;">
-            AI uses a selective filter (requires unanimous active model consensus &amp; &ge;62% confidence), Fractional Kelly stake sizing, and automatic stop-loss protection.
+            AI uses a selective consensus filter + Fractional Kelly stake sizing with <b>zero stop-loss</b> (runs until Target or &#8377;0 LOSS).
           </p>
           <button class="btn btn-gold" style="width:100%;justify-content:center;" onclick="startBankrollPlan('size')">Start AI Bet Plan</button>
+        </div>
+        <div class="card">
+          <div class="card-title"><span>Past Big/Small Sessions</span></div>
+          <div class="scroll-table" style="max-height:240px;">
+            <table>
+              <thead><tr><th>#</th><th>Bal / Target</th><th>W/L/S</th><th>Status</th></tr></thead>
+              <tbody id="brSessionsBody"></tbody>
+            </table>
+          </div>
         </div>
       </div>
     </div>
@@ -626,9 +636,103 @@
               </div>
             </div>
             <p style="font-size:0.78rem;color:var(--muted);margin-bottom:12px;line-height:1.45;">
-              AI picks Top-2 (&ge;26% prob) or Top-3 (&ge;38% prob) digits at 8.82x net payout, skipping low-edge rounds automatically.
+              AI picks Top-2 (&ge;22.5% prob) or Top-3 (&ge;33.5% prob) digits at 8.82x net payout with <b>zero stop-loss</b> (runs until Target or LOSS).
             </p>
             <button class="btn btn-gold" style="width:100%;justify-content:center;" onclick="startBankrollPlan('number')">Start Number Bet Plan</button>
+          </div>
+          <div class="card">
+            <div class="card-title"><span>Past Number Sessions</span></div>
+            <div class="scroll-table" style="max-height:240px;">
+              <table>
+                <thead><tr><th>#</th><th>Bal / Target</th><th>W/L/S</th><th>Status</th></tr></thead>
+                <tbody id="nbrSessionsBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="betSubColor" style="display:none;">
+      <div class="grid">
+        <div>
+          <div class="card">
+            <div class="card-title">
+              <span>Color Bet Planner &amp; Profit Tracker (Green/Red 2x • Violet 4.5x)</span>
+              <span class="pill" id="cbrStatusPill">No Active Plan</span>
+            </div>
+            <div class="stat-strip">
+              <div class="stat-mini"><div class="v" id="cbrCurBal">&#8377;0</div><div class="k">Current Balance</div></div>
+              <div class="stat-mini"><div class="v" id="cbrNetPnl">&#8377;0</div><div class="k">Net Profit / Loss</div></div>
+              <div class="stat-mini"><div class="v" id="cbrTargetVal">&#8377;0</div><div class="k">Target Balance</div></div>
+              <div class="stat-mini"><div class="v" id="cbrRoiVal">0%</div><div class="k">ROI %</div></div>
+            </div>
+            <div class="chart-box">
+              <div style="display:flex;justify-content:space-between;font-size:0.74rem;color:var(--muted);margin-bottom:6px;">
+                <span>Progress to Target</span>
+                <span id="cbrProgressLbl">0%</span>
+              </div>
+              <div class="bar-track" style="height:12px;"><div class="bar-fill" id="cbrProgressBar" style="width:0%"></div></div>
+            </div>
+            <div class="bs-hero" style="margin-bottom:14px;">
+              <div class="bs-top">
+                <div>
+                  <div style="font-size:0.74rem;color:var(--muted);text-transform:uppercase;font-weight:700;">Next Round Color Decision &nbsp;<span class="pill" id="cbrIssueTimePill" style="padding:2px 8px;font-size:0.68rem;">--</span></div>
+                  <div class="bs-pick" id="cbrActionVal" style="font-size:1.8rem;color:var(--gold-2);">--</div>
+                </div>
+                <div class="bs-meta">
+                  <div class="conf" id="cbrStakeVal">&#8377;0</div>
+                  <div class="sub" id="cbrExpProfit">Expected Win: +&#8377;0.00</div>
+                </div>
+              </div>
+              <div style="margin-top:10px;font-size:0.82rem;color:var(--muted);" id="cbrReasonText">Configure your Color Bet balance and target on the right, then click "Start Color Bet Plan".</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>Color Betting &amp; Skip Ledger (Full Session History)</span>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <span style="font-size:0.75rem;color:var(--muted);" id="cbrCountsSummary">0W / 0L / 0S</span>
+                <a href="/api/bankroll/export?mode=color" id="exportColBankrollLink" class="btn btn-emerald btn-sm">Export Color CSV</a>
+              </div>
+            </div>
+            <div class="scroll-table" style="max-height:380px;">
+              <table>
+                <thead>
+                  <tr><th>Issue</th><th>Action</th><th>Color</th><th>Stake</th><th>Actual</th><th>P&amp;L</th><th>Balance</th><th>Status</th><th>Time</th></tr>
+                </thead>
+                <tbody id="cbrLedgerBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card">
+            <div class="card-title"><span>Color Account &amp; Target</span></div>
+            <div class="row-2">
+              <div>
+                <label>Your Balance (&#8377;)</label>
+                <input type="number" id="cbrInitInput" value="20" min="1" step="1" />
+              </div>
+              <div>
+                <label>Target Balance (&#8377;)</label>
+                <input type="number" id="cbrTargetInput" value="35" min="2" step="1" />
+              </div>
+            </div>
+            <p style="font-size:0.78rem;color:var(--muted);margin-bottom:12px;line-height:1.45;">
+              AI bets Green/Red (&ge;52% prob) or Violet (&ge;25% prob) with <b>zero stop-loss</b> (runs until Target or LOSS).
+            </p>
+            <button class="btn btn-gold" style="width:100%;justify-content:center;" onclick="startBankrollPlan('color')">Start Color Bet Plan</button>
+          </div>
+          <div class="card">
+            <div class="card-title"><span>Past Color Sessions</span></div>
+            <div class="scroll-table" style="max-height:240px;">
+              <table>
+                <thead><tr><th>#</th><th>Bal / Target</th><th>W/L/S</th><th>Status</th></tr></thead>
+                <tbody id="cbrSessionsBody"></tbody>
+              </table>
+            </div>
           </div>
         </div>
       </div>
@@ -643,12 +747,15 @@ const WS_URL = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.
 document.getElementById('exportCsvLink').href = `${API_BASE}/predictions/export`;
 document.getElementById('exportBankrollLink').href = `${API_BASE}/bankroll/export?mode=size`;
 document.getElementById('exportNumBankrollLink').href = `${API_BASE}/bankroll/export?mode=number`;
+document.getElementById('exportColBankrollLink').href = `${API_BASE}/bankroll/export?mode=color`;
 
 function switchBetSub(sub) {
   document.getElementById('betSubSize').style.display = sub === 'size' ? 'block' : 'none';
   document.getElementById('betSubNumber').style.display = sub === 'number' ? 'block' : 'none';
+  document.getElementById('betSubColor').style.display = sub === 'color' ? 'block' : 'none';
   document.getElementById('btnSubBS').className = sub === 'size' ? 'btn btn-gold btn-sm' : 'btn btn-emerald btn-sm';
   document.getElementById('btnSubNum').className = sub === 'number' ? 'btn btn-gold btn-sm' : 'btn btn-emerald btn-sm';
+  document.getElementById('btnSubCol').className = sub === 'color' ? 'btn btn-gold btn-sm' : 'btn btn-emerald btn-sm';
 }
 
 function connectWS() {
@@ -856,16 +963,29 @@ function renderSvgCharts(items) {
 }
 
 let latestModelAcc = {};
+let selectedSizeSessId = null;
+let selectedNumSessId = null;
+let selectedColSessId = null;
 async function refreshAll() {
-  const [rRes, mRes, pRes, runsRes, brRes, nbrRes] = await Promise.all([
+  const sQ = selectedSizeSessId ? `&session_id=${selectedSizeSessId}` : '';
+  const nQ = selectedNumSessId ? `&session_id=${selectedNumSessId}` : '';
+  const cQ = selectedColSessId ? `&session_id=${selectedColSessId}` : '';
+  const [rRes, mRes, pRes, runsRes, brRes, nbrRes, cbrRes, brSessRes, nbrSessRes, cbrSessRes] = await Promise.all([
     fetch(`${API_BASE}/rounds?limit=40`).then(r => r.json()),
     fetch(`${API_BASE}/model/status`).then(r => r.json()),
     fetch(`${API_BASE}/predictions?limit=100`).then(r => r.json()),
     fetch(`${API_BASE}/model/runs?limit=20`).then(r => r.json()),
-    fetch(`${API_BASE}/bankroll/status?mode=size`).then(r => r.json()),
-    fetch(`${API_BASE}/bankroll/status?mode=number`).then(r => r.json()),
+    fetch(`${API_BASE}/bankroll/status?mode=size${sQ}`).then(r => r.json()),
+    fetch(`${API_BASE}/bankroll/status?mode=number${nQ}`).then(r => r.json()),
+    fetch(`${API_BASE}/bankroll/status?mode=color${cQ}`).then(r => r.json()),
+    fetch(`${API_BASE}/bankroll/sessions?mode=size`).then(r => r.json()),
+    fetch(`${API_BASE}/bankroll/sessions?mode=number`).then(r => r.json()),
+    fetch(`${API_BASE}/bankroll/sessions?mode=color`).then(r => r.json()),
   ]);
   latestModelAcc = pRes.model_accuracy || {};
+  renderSessionList('brSessionsBody', brSessRes.sessions || [], 'size');
+  renderSessionList('nbrSessionsBody', nbrSessRes.sessions || [], 'number');
+  renderSessionList('cbrSessionsBody', cbrSessRes.sessions || [], 'color');
 
   document.getElementById('roundsCountPill').textContent = `${rRes.stats.total_rounds} Rounds`;
   if (rRes.next_issue_guess) document.getElementById('nextIssueLabel').textContent = rRes.next_issue_guess;
@@ -986,6 +1106,7 @@ async function refreshAll() {
   renderSvgCharts(pRes.items);
   renderBankroll(brRes);
   renderNumberBankroll(nbrRes);
+  renderColorBankroll(cbrRes);
   if (pRes.items && pRes.items.length > 0) {
     applyPredictionToUI(pRes.items[0].issue_no, pRes.items[0], pRes.items[0].created_at);
   }
@@ -1111,11 +1232,88 @@ function renderNumberBankroll(nbrRes) {
   `).join('');
 }
 
+function renderSessionList(tbodyId, sessions, mode) {
+  document.getElementById(tbodyId).innerHTML = sessions.map(s => `
+    <tr style="cursor:pointer;" onclick="selectSession('${mode}', ${s.id})" title="Click to view full ledger for Session #${s.id}">
+      <td><b>#${s.id}</b></td>
+      <td>₹${s.initial_balance} → <b>₹${s.current_balance.toFixed(0)}</b> / ₹${s.target_balance}</td>
+      <td>${s.wins||0}W/${s.losses||0}L/${s.skips||0}S</td>
+      <td><span class="tag ${s.status==='TARGET_REACHED'?'tag-hit':(s.status==='LOSS'||s.status==='STOP_LOSS_HIT'?'tag-miss':'tag-small')}">${s.status}</span></td>
+    </tr>
+  `).join('');
+}
+
+function renderColorBankroll(cbrRes) {
+  const s = cbrRes.session;
+  const bets = cbrRes.bets || [];
+  if (!s) {
+    document.getElementById('cbrStatusPill').textContent = 'No Active Plan';
+    return;
+  }
+  const pnl = s.current_balance - s.initial_balance;
+  const roi = s.initial_balance > 0 ? (pnl / s.initial_balance) * 100 : 0;
+  const prog = s.target_balance > s.initial_balance
+    ? Math.max(0, Math.min(100, ((s.current_balance - s.initial_balance) / (s.target_balance - s.initial_balance)) * 100))
+    : 100;
+
+  document.getElementById('cbrStatusPill').textContent = s.status;
+  document.getElementById('cbrCurBal').textContent = `₹${s.current_balance.toFixed(2)}`;
+  const pnlEl = document.getElementById('cbrNetPnl');
+  pnlEl.textContent = `${pnl >= 0 ? '+' : ''}₹${pnl.toFixed(2)}`;
+  pnlEl.style.color = pnl >= 0 ? 'var(--green)' : 'var(--red)';
+  document.getElementById('cbrTargetVal').textContent = `₹${s.target_balance.toFixed(0)}`;
+  document.getElementById('cbrRoiVal').textContent = `${roi >= 0 ? '+' : ''}${roi.toFixed(1)}%`;
+  document.getElementById('cbrProgressBar').style.width = `${prog.toFixed(1)}%`;
+  document.getElementById('cbrProgressLbl').textContent = `${prog.toFixed(1)}% (₹${s.initial_balance} → ₹${s.target_balance})`;
+
+  const latest = bets[0];
+  if (latest) {
+    document.getElementById('cbrIssueTimePill').textContent = `Issue: ${latest.issue_no} • ${fmtShortTime(latest.created_at)}`;
+    const actEl = document.getElementById('cbrActionVal');
+    actEl.textContent = latest.action === 'BET' ? `BET ${latest.pick.toUpperCase()}` : latest.action;
+    actEl.style.color = latest.action === 'BET' ? `var(--${latest.pick})` : 'var(--muted)';
+    document.getElementById('cbrStakeVal').textContent = `₹${latest.stake.toFixed(0)}`;
+    const mult = latest.pick === 'violet' ? 3.41 : 0.96;
+    document.getElementById('cbrExpProfit').textContent = latest.action === 'BET' ? `Expected Win: +₹${(latest.stake * mult).toFixed(2)}` : 'No risk this round';
+    document.getElementById('cbrReasonText').textContent = latest.reason;
+  }
+
+  const wonCnt = bets.filter(b => b.status === 'WON').length;
+  const lostCnt = bets.filter(b => b.status === 'LOST').length;
+  const skipCnt = bets.filter(b => b.status === 'SKIPPED').length;
+  document.getElementById('cbrCountsSummary').textContent = `${wonCnt}W / ${lostCnt}L / ${skipCnt}S (${bets.length} total)`;
+
+  document.getElementById('cbrLedgerBody').innerHTML = bets.map(b => `
+    <tr>
+      <td style="font-variant-numeric:tabular-nums;">${b.issue_no}</td>
+      <td><b>${b.action}</b></td>
+      <td><b style="color:var(--${b.pick})">${b.pick.toUpperCase()}</b></td>
+      <td>₹${b.stake.toFixed(0)}</td>
+      <td>${b.actual_number !== null ? `<span class="ball ${ballClass(b.actual_number)}" style="width:22px;height:22px;font-size:0.72rem;">${b.actual_number}</span>` : 'Pending'}</td>
+      <td style="color:${b.pnl > 0 ? 'var(--green)' : (b.pnl < 0 ? 'var(--red)' : 'var(--muted)')};font-weight:700;">${b.pnl !== null ? `${b.pnl >= 0 ? '+' : ''}₹${b.pnl.toFixed(2)}` : '--'}</td>
+      <td>${b.balance_after !== null ? `₹${b.balance_after.toFixed(2)}` : '--'}</td>
+      <td><span class="tag ${b.status === 'WON' ? 'tag-hit' : (b.status === 'LOST' ? 'tag-miss' : 'tag-small')}">${b.status}</span></td>
+      <td style="color:var(--muted);">${fmtShortTime(b.created_at)}</td>
+    </tr>
+  `).join('');
+}
+
+function selectSession(mode, id) {
+  if (mode === 'number') selectedNumSessId = id;
+  else if (mode === 'color') selectedColSessId = id;
+  else selectedSizeSessId = id;
+  refreshAll();
+}
+
 async function startBankrollPlan(mode = 'size') {
-  const isNum = mode === 'number';
+  if (mode === 'number') selectedNumSessId = null;
+  else if (mode === 'color') selectedColSessId = null;
+  else selectedSizeSessId = null;
+  const initId = mode === 'number' ? 'nbrInitInput' : (mode === 'color' ? 'cbrInitInput' : 'brInitInput');
+  const tgtId = mode === 'number' ? 'nbrTargetInput' : (mode === 'color' ? 'cbrTargetInput' : 'brTargetInput');
   const payload = {
-    initial_balance: Number(document.getElementById(isNum ? 'nbrInitInput' : 'brInitInput').value) || 20,
-    target_balance: Number(document.getElementById(isNum ? 'nbrTargetInput' : 'brTargetInput').value) || (isNum ? 40 : 30),
+    initial_balance: Number(document.getElementById(initId).value) || 20,
+    target_balance: Number(document.getElementById(tgtId).value) || 35,
     strategy: 'auto',
     mode,
   };

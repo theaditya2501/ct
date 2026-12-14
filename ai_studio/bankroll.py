@@ -15,14 +15,14 @@ def compute_bet_plan(
     consecutive_losses: int = 0,
 ) -> Dict[str, Any]:
     """Decide BET vs SKIP, stake amount (in Rs), and expected profit based on AI edge."""
-    if current_balance <= stop_loss or current_balance < 1.0:
+    if current_balance < 1.0:
         return {
-            "action": "STOP",
+            "action": "LOSS",
             "pick": "NONE",
             "stake": 0.0,
             "expected_profit": 0.0,
             "consensus": "0/4",
-            "reason": f"Balance (₹{current_balance:.2f}) reached stop-loss floor (₹{stop_loss:.2f}).",
+            "reason": f"Balance (₹{current_balance:.2f}) < ₹1.00 — LOSS.",
         }
 
     if current_balance >= target_balance:
@@ -39,18 +39,19 @@ def compute_bet_plan(
     prob = float(prediction.get("size_prob", 0.5))
     mb = prediction.get("model_breakdown", {})
 
-    # Count how many active (non-muted) local models agree on the winning side
+    # Count active models agreeing + check minimum per-model margin (>= 54%)
     votes = 0
     total_models = 0
+    min_model_conf = 1.0
     for key in ("xgboost_gpu", "lightgbm", "extra_trees", "mlp_neural_net"):
         m = mb.get(key)
         if isinstance(m, dict) and "size" in m and not m.get("muted", False):
             total_models += 1
             if m["size"] == pick:
                 votes += 1
+            min_model_conf = min(min_model_conf, float(m.get("size_conf", 0.5)))
     consensus_str = f"{votes}/{max(1, total_models)}"
 
-    # In "auto" mode, scale threshold to calibrated tree probabilities
     if strategy == "auto":
         effective_min_conf = 55.0 if total_models >= 3 else 52.5
     else:
@@ -64,6 +65,16 @@ def compute_bet_plan(
             "expected_profit": 0.0,
             "consensus": consensus_str,
             "reason": f"Selective Filter: Confidence {prob*100:.1f}% < {effective_min_conf:.0f}% ({consensus_str} active) — SKIP.",
+        }
+
+    if strategy == "auto" and total_models >= 2 and min_model_conf < 0.54:
+        return {
+            "action": "SKIP",
+            "pick": pick,
+            "stake": 0.0,
+            "expected_profit": 0.0,
+            "consensus": consensus_str,
+            "reason": f"Per-Model Margin Filter: Weakest model at {min_model_conf*100:.1f}% (<54%) — SKIP.",
         }
 
     if total_models >= 2 and votes < total_models:
@@ -121,14 +132,14 @@ def compute_number_bet_plan(
     prediction: Dict[str, Any],
 ) -> Dict[str, Any]:
     """AI Bet Planner for Number (0-9) betting at 9x (8.82x net after 2% fee)."""
-    if current_balance <= stop_loss or current_balance < 2.0:
+    if current_balance < 2.0:
         return {
-            "action": "STOP",
+            "action": "LOSS",
             "pick": "NONE",
             "stake": 0.0,
             "expected_profit": 0.0,
             "consensus": "0%",
-            "reason": f"Balance (₹{current_balance:.2f}) reached stop-loss or < ₹2 minimum.",
+            "reason": f"Balance (₹{current_balance:.2f}) < ₹2.00 minimum — LOSS.",
         }
     if current_balance >= target_balance:
         return {
@@ -191,4 +202,65 @@ def compute_number_bet_plan(
         "expected_profit": exp_profit,
         "consensus": label,
         "reason": f"{label} edge on [{pick_str}]. Bet ₹{per_num} each (Total ₹{int(total_stake)} → +₹{exp_profit} if hit).",
+    }
+
+
+def compute_color_bet_plan(
+    current_balance: float,
+    target_balance: float,
+    stop_loss: float,
+    prediction: Dict[str, Any],
+) -> Dict[str, Any]:
+    """AI Bet Planner for Color (Green/Red 2x, Violet 4.5x)."""
+    if current_balance < 1.0:
+        return {
+            "action": "LOSS",
+            "pick": "NONE",
+            "stake": 0.0,
+            "expected_profit": 0.0,
+            "consensus": "0%",
+            "reason": f"Balance (₹{current_balance:.2f}) < ₹1.00 — LOSS.",
+        }
+    if current_balance >= target_balance:
+        return {
+            "action": "TARGET_HIT",
+            "pick": "NONE",
+            "stake": 0.0,
+            "expected_profit": 0.0,
+            "consensus": "100%",
+            "reason": f"Target reached! Balance ₹{current_balance:.2f} >= Target ₹{target_balance:.2f}.",
+        }
+
+    c_probs = prediction.get("color_probs", {})
+    g_p = float(c_probs.get("green", 0.45))
+    r_p = float(c_probs.get("red", 0.45))
+    v_p = float(c_probs.get("violet", 0.10))
+
+    if v_p >= 0.25:
+        pick, prob, mult = "violet", v_p, 3.41
+    elif g_p >= r_p and g_p >= 0.52:
+        pick, prob, mult = "green", g_p, 0.96
+    elif r_p > g_p and r_p >= 0.52:
+        pick, prob, mult = "red", r_p, 0.96
+    else:
+        best_c = "green" if g_p >= r_p else "red"
+        best_p = max(g_p, r_p)
+        return {
+            "action": "SKIP",
+            "pick": best_c,
+            "stake": 0.0,
+            "expected_profit": 0.0,
+            "consensus": f"{best_p*100:.1f}%",
+            "reason": f"Color Filter: {best_c.upper()} {best_p*100:.1f}% (<52%) & Violet {v_p*100:.1f}% (<25%) — SKIP.",
+        }
+
+    stake = float(max(1, min(int(current_balance), max(1, round(current_balance * 0.08)))))
+    exp_profit = round(stake * mult, 2)
+    return {
+        "action": "BET",
+        "pick": pick,
+        "stake": stake,
+        "expected_profit": exp_profit,
+        "consensus": f"{prob*100:.1f}%",
+        "reason": f"Color edge on {pick.upper()} ({prob*100:.1f}%). Stake ₹{int(stake)} (expected +₹{exp_profit}).",
     }
